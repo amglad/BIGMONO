@@ -5,4 +5,4 @@
 
 */
 
-#include <juce_video/juce_video.cpp>
+#include <juce_graphics/juce_graphics_libwebp_utils.c>

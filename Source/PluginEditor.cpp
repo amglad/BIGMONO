@@ -11,29 +11,17 @@
 
 //==============================================================================
 BIGMONOAudioProcessorEditor::BIGMONOAudioProcessorEditor (BIGMONOAudioProcessor& p)
-    : AudioProcessorEditor (&p), audioProcessor (p), imageManager (p.getImageManagerPtr())
+    : AudioProcessorEditor (&p), audioProcessor (p), assetManager (p.getAssetManagerPtr())
 {
     // Make sure that before the constructor has finished, you've set the
     // editor's size to whatever you need it to be.
     
-    // big mono label
-    bigMonoLabel.setText ("BIG MONO", juce::dontSendNotification);
-    bigMonoLabel.setJustificationType (juce::Justification::centred);
-    bigMonoLabel.setMinimumHorizontalScale (0.f);
-    bigMonoLabel.setFont (juce::FontOptions ("Helvetica Neue", labelFontHeight, juce::Font::bold));
-    bigMonoLabel.setColour (juce::Label::ColourIds::textColourId, juce::Colours::black);
-    addAndMakeVisible (bigMonoLabel);
-    
     // mono button (state lives in the MONO parameter via monoAttachment)
-//    monoButton.setButtonText ("MONO");
-    monoButton.setToggleable (true);
-    monoButton.setColour (juce::TextButton::ColourIds::buttonColourId, juce::Colours::red);
-    monoButton.setColour (juce::TextButton::ColourIds::textColourOnId, juce::Colours::black);
     addAndMakeVisible (monoButton);
     
     setResizable (true, true);
-    setResizeLimits (windowWidth * 0.8, windowHeight * 0.8, windowWidth * 1.25, windowHeight * 1.25);
-    setSize (windowWidth, windowHeight);
+    setResizeLimits (200, 200, 1000, 1000);
+    setSize (400, 400);
 }
 
 BIGMONOAudioProcessorEditor::~BIGMONOAudioProcessorEditor()
@@ -58,17 +46,6 @@ void BIGMONOAudioProcessorEditor::resized()
     // This is generally where you'll want to lay out the positions of any
     // subcomponents in your editor..
     
-    int newButtonWidth = getWidth() * buttonWidth/windowWidth;
-    int newButtonHeight = getHeight() * buttonHeight/windowHeight;
-    int newButtonX = getWidth() * buttonX/windowWidth;
-    int newButtonY = getHeight() * buttonY/windowHeight;
-    
-    monoButton.setBounds (newButtonX, newButtonY, newButtonWidth, newButtonHeight);
-    
-    int newLabelWidth = getWidth() * labelWidth/windowWidth;
-    int newLabelHeight = getHeight() * labelHeight/windowHeight;
-    int newLabelX = getWidth() * labelX/windowWidth;
-    int newLabelY = getHeight() * labelY/windowHeight;
-    
-    bigMonoLabel.setBounds (newLabelX, newLabelY, newLabelWidth, newLabelHeight);
+    // button fills the window and stretches with it
+    monoButton.setBounds (getLocalBounds());
 }

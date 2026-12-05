@@ -1,7 +1,7 @@
 /*
   ==============================================================================
 
-    ImageManager.h
+    AssetManager.h
     Created: 25 Aug 2024 5:34:18pm
     Author:  Mitch Glad
 
@@ -12,10 +12,10 @@
 
 #include <JuceHeader.h>
 
-class ImageManager {
+class AssetManager {
 public:
-    ImageManager() {}
-    ~ImageManager() {}
+    AssetManager() {}
+    ~AssetManager() {}
     
     /* Custom colors */
     const juce::Colour hifal_blue = juce::Colour (122, 185, 208);
@@ -39,31 +39,11 @@ public:
 //    juce::Image& getDropdownArrow () { return dropdown_arrow; }
     
     
-    juce::Image& getButton (bool isOver, bool isOn) {
-        if (isOn) {
-            if (isOver)
-                return mono_highlighted;
-            return mono_on;
-        }
-        
-        if (isOver)
-            return stereo_highlighted;
-        return stereo_off;
-    }
+    juce::Typeface::Ptr getBoldTypeface() const noexcept { return museoSansBold; }
     
 private:
-    using cache = juce::ImageCache;
+    juce::Typeface::Ptr museoSansBold = juce::Typeface::createSystemTypefaceFor (BinaryData::museoSansBold_ttf,
+                                                                                 BinaryData::museoSansBold_ttfSize);
     
-    juce::Image mono_on = cache::getFromMemory (BinaryData::mono_on_png,
-                                                BinaryData::mono_on_pngSize);
-    juce::Image mono_highlighted = cache::getFromMemory (BinaryData::mono_highlight_png,
-                                                       BinaryData::mono_highlight_pngSize);
-    
-    juce::Image stereo_off = cache::getFromMemory (BinaryData::stereo_off_png,
-                                                   BinaryData::stereo_off_pngSize);
-    juce::Image stereo_highlighted = cache::getFromMemory (BinaryData::stereo_highlight_png,
-                                                           BinaryData::stereo_highlight_pngSize);
-
-    
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ImageManager)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AssetManager)
 };

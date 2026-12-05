@@ -5,4 +5,4 @@
 
 */
 
-#include <juce_audio_processors/juce_audio_processors_ara.cpp>
+#include <juce_graphics/juce_graphics_libwebp_dsp_enc_avx2.c>

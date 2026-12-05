@@ -10,7 +10,7 @@
 
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
-#include "ImageManager.h"
+#include "AssetManager.h"
 
 #include "monoButton.h"
 
@@ -60,35 +60,9 @@ private:
     // This reference is provided as a quick way for your editor to
     // access the processor object that created it.
     BIGMONOAudioProcessor& audioProcessor;
-    ImageManager* imageManager;
+    AssetManager* assetManager;
     
-    int windowWidth = 400;
-    int windowHeight = 450;
-    
-    int buttonWidth = 250;
-    int buttonHeight = 250;
-    int buttonX = 75;
-    int buttonY = 150;
-    
-    float labelFontHeight = 80;
-    int labelWidth = 400;
-    int labelHeight = 100;
-    int labelX = 0;
-    int labelY = 40;
-    
-    juce::Font defaultSansFont() noexcept
-    {
-        return juce::FontOptions (juce::Typeface::createSystemTypefaceFor (BinaryData::museoSans_ttf, BinaryData::museoSans_ttfSize));
-    }
-    
-    juce::Font defaultSansBoldFont() noexcept
-    {
-        return juce::FontOptions (juce::Typeface::createSystemTypefaceFor (BinaryData::museoSansBold_ttf, BinaryData::museoSansBold_ttfSize));
-    }
-    
-    juce::Label bigMonoLabel;
-    
-    MonoButton monoButton {imageManager};
+    MonoButton monoButton {assetManager};
     juce::AudioProcessorValueTreeState::ButtonAttachment monoAttachment {audioProcessor.getApvts(), "MONO", monoButton};
 
 
