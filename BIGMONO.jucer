@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<JUCERPROJECT id="cYtsNU" name="BIGMONO" projectType="audioplug" useAppConfig="0"
+              addUsingNamespaceToJuceHeader="0" displaySplashScreen="1" jucerFormatVersion="1"
+              companyName="GLADAUDIO" companyWebsite="mitchglad.com" pluginVST3Category="Mono,Tools">
+  <MAINGROUP id="R5NrFU" name="BIGMONO">
+    <GROUP id="{B9C747F3-715A-1DF9-94EC-5CED79C27B84}" name="Source">
+      <GROUP id="{BA4D87C3-CF79-3E42-AE3B-0412C966370C}" name="BinaryData">
+        <FILE id="V6Knw4" name="mono_highlight.png" compile="0" resource="1"
+              file="Source/BinaryData/mono_highlight.png"/>
+        <FILE id="kR3OUt" name="mono_on.png" compile="0" resource="1" file="Source/BinaryData/mono_on.png"/>
+        <FILE id="xl5pPH" name="museoSans.ttf" compile="0" resource="1" file="Source/BinaryData/museoSans.ttf"/>
+        <FILE id="MaUDAb" name="museoSansBold.ttf" compile="0" resource="1"
+              file="Source/BinaryData/museoSansBold.ttf"/>
+        <FILE id="D9VoRA" name="stereo_highlight.png" compile="0" resource="1"
+              file="Source/BinaryData/stereo_highlight.png"/>
+        <FILE id="ITli4a" name="stereo_off.png" compile="0" resource="1" file="Source/BinaryData/stereo_off.png"/>
+      </GROUP>
+      <FILE id="jwIjac" name="ImageManager.h" compile="0" resource="0" file="Source/ImageManager.h"/>
+      <FILE id="mg8qnR" name="monoButton.h" compile="0" resource="0" file="Source/monoButton.h"/>
+      <FILE id="tbYpOt" name="PluginProcessor.cpp" compile="1" resource="0"
+            file="Source/PluginProcessor.cpp"/>
+      <FILE id="xbmK2Y" name="PluginProcessor.h" compile="0" resource="0"
+            file="Source/PluginProcessor.h"/>
+      <FILE id="rB96R4" name="PluginEditor.cpp" compile="1" resource="0"
+            file="Source/PluginEditor.cpp"/>
+      <FILE id="wRIqQZ" name="PluginEditor.h" compile="0" resource="0" file="Source/PluginEditor.h"/>
+    </GROUP>
+  </MAINGROUP>
+  <MODULES>
+    <MODULE id="juce_audio_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_devices" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_formats" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_plugin_client" showAllCode="1" useLocalCopy="0"
+            useGlobalPath="0"/>
+    <MODULE id="juce_audio_processors" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_utils" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_core" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_data_structures" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_events" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_graphics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_gui_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_gui_extra" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+  </MODULES>
+  <JUCEOPTIONS JUCE_STRICT_REFCOUNTEDPOINTER="1" JUCE_VST3_CAN_REPLACE_VST2="0"/>
+  <EXPORTFORMATS>
+    <XCODE_MAC targetFolder="Builds/MacOSX">
+      <CONFIGURATIONS>
+        <CONFIGURATION isDebug="1" name="Debug" targetName="BIGMONO"/>
+        <CONFIGURATION isDebug="0" name="Release" targetName="BIGMONO"/>
+      </CONFIGURATIONS>
+      <MODULEPATHS>
+        <MODULEPATH id="juce_audio_basics" path="JUCE/modules"/>
+        <MODULEPATH id="juce_audio_devices" path="JUCE/modules"/>
+        <MODULEPATH id="juce_audio_formats" path="JUCE/modules"/>
+        <MODULEPATH id="juce_audio_plugin_client" path="JUCE/modules"/>
+        <MODULEPATH id="juce_audio_processors" path="JUCE/modules"/>
+        <MODULEPATH id="juce_audio_utils" path="JUCE/modules"/>
+        <MODULEPATH id="juce_core" path="JUCE/modules"/>
+        <MODULEPATH id="juce_data_structures" path="JUCE/modules"/>
+        <MODULEPATH id="juce_events" path="JUCE/modules"/>
+        <MODULEPATH id="juce_graphics" path="JUCE/modules"/>
+        <MODULEPATH id="juce_gui_basics" path="JUCE/modules"/>
+        <MODULEPATH id="juce_gui_extra" path="JUCE/modules"/>
+      </MODULEPATHS>
+    </XCODE_MAC>
+  </EXPORTFORMATS>
+</JUCERPROJECT>
