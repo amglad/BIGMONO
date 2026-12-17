@@ -31,6 +31,9 @@ namespace BIGMONO::Colours
 /*  Window  */
 inline const juce::Colour background { 235, 235, 235 };
 
+/* Arrow buttons */
+inline const juce::Colour white { 240, 240, 240 };
+
 /*  Style arrows  */
 inline const juce::Colour arrow      { 60, 62, 66 };
 

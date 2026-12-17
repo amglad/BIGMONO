@@ -83,7 +83,9 @@ public:
         float swing = swingingToMono ? easeOutBack (mono) : 1.f - easeOutBack (1.f - mono);
         
         float board = stage (presence, 0.f, 0.2f);
-        float ink = (isOver ? 1.f : 0.94f) * (0.97f + 0.02f * std::sin (time * 9.f) + 0.01f * std::sin (time * 23.f));
+        float hover = isOver ? 1.f : 0.94f;
+        float hum = 0.97f + 0.02f * std::sin (time * 9.f) + 0.01f * std::sin (time * 23.f);
+        float ink = hover * hum;
         
         // how lit each tube is: each strikes in turn as the sign comes on
         Lit lit;
@@ -137,7 +139,7 @@ public:
         
         // then whatever's lit. forGlow also lays a wide, soft stroke under each tube, so the blur
         // has more light to spread
-        auto drawLit = [&] (juce::Graphics& tg, bool forGlow) {
+        auto drawLit = [&] (juce::Graphics& tg, bool forGlow, float ink) {
             auto lightUp = [&] (const juce::Path& p, juce::Colour c, float width, float amount) {
                 if (amount <= 0.f)
                     return;
@@ -167,10 +169,13 @@ public:
                 tg.fillEllipse (juce::Rectangle<float> (r * 2.f, r * 2.f).withCentre (pivot));
             }
         };
-        // a wide soft bloom, a tighter halo, then the tubes sharp on top
-        bloom.draw (g, area, size * 0.07f, [&] (juce::Graphics& tg) { drawLit (tg, true); });
-        halo.draw (g, area, size * 0.018f, [&] (juce::Graphics& tg) { drawLit (tg, false); });
-        drawLit (g, false);
+        // a wide soft bloom, a tighter halo, then the tubes sharp on top. the glow layers are only
+        // redrawn when something about the tubes changes; the hum just dims them as they're drawn
+        auto key = GlowLayer::keyFor ({ lit.arc, lit.needle, lit.stereo, lit.mono, swing, hover,
+                                        lit.ticks[0], lit.ticks[1], lit.ticks[2], lit.ticks[3], lit.ticks[4], lit.ticks[5], lit.ticks[6] });
+        bloom.draw (g, area, size * 0.07f, [&] (juce::Graphics& tg) { drawLit (tg, true, hover); }, false, key, 0.4f * hum);
+        halo.draw (g, area, size * 0.018f, [&] (juce::Graphics& tg) { drawLit (tg, false, hover); }, false, key, 0.75f * hum);
+        drawLit (g, false, ink);
         
         g.restoreState();
         
@@ -203,7 +208,7 @@ private:
     juce::Point<float> centre, pivot;
     juce::Path arcPath, stereoText, monoText, stereoWord, monoWord;
     std::array<juce::Path, numTicks> ticks;
-    GlowLayer bloom { 2 }, halo { 2 };
+    GlowLayer bloom { 1 }, halo { 1 };
     
     // a tube striking: a few flickers, then on. 0 is off, 1 is fully lit
     static float strike (float t) {

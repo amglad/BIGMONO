@@ -59,6 +59,12 @@ public:
         knobRight = slot.getRight() - slot.getHeight() * 0.5f;
         
         labelFont = BIGMONO::Fonts::albertSans().withHeight (size * 0.034f);
+        
+        // melatonin shadows are blurred once and reused, even as the knob slides about. its radius
+        // is tighter than juce::DropShadow's for the same number, so these are wider and lighter
+        // to match the softer look the JUCE ones had
+        faceShadow.setRadius (size * 0.075f).setOffset (0.f, size * 0.012f);
+        knobShadow.setRadius (size * 0.022f).setOffset (0.f, size * 0.004f);
         labelY = slot.getBottom() + size * 0.045f;
     }
     
@@ -81,8 +87,8 @@ public:
         auto faceBounds = circleBounds (centre, faceRadius);
         juce::Path facePath;
         facePath.addEllipse (faceBounds);
-        juce::DropShadow (juce::Colours::black.withAlpha (0.16f * face), juce::roundToInt (size * 0.04f),
-                          { 0, juce::roundToInt (size * 0.012f) }).drawForPath (g, facePath);
+        faceShadow.setOpacity (0.55f * face);
+        faceShadow.render (g, facePath);
         g.setColour ((isOver ? faceHover : faceColour).withAlpha (face));
         g.fillPath (facePath);
         g.setColour (rim.withAlpha (face));
@@ -114,8 +120,7 @@ public:
             float r = knobRadius * knobIn;
             juce::Path knobPath;
             knobPath.addEllipse (circleBounds (knob, r));
-            juce::DropShadow (juce::Colours::black.withAlpha (0.25f), juce::roundToInt (size * 0.012f),
-                              { 0, juce::roundToInt (size * 0.004f) }).drawForPath (g, knobPath);
+            knobShadow.render (g, knobPath);
             g.setColour (isOver ? knobColour.brighter (0.15f) : knobColour);
             g.fillPath (knobPath);
             
@@ -155,6 +160,8 @@ private:
     juce::Rectangle<float> slot;
     std::vector<juce::Path> grilleRows;
     juce::Font labelFont { juce::FontOptions() };
+    melatonin::DropShadow faceShadow { juce::Colours::black.withAlpha (0.16f), 16 };
+    melatonin::DropShadow knobShadow { juce::Colours::black.withAlpha (0.16f), 5 };
     
     static juce::Rectangle<float> circleBounds (juce::Point<float> c, float r) { return juce::Rectangle<float> (r * 2.f, r * 2.f).withCentre (c); }
     static float smooth (float t) { return t * t * (3.f - 2.f * t); }

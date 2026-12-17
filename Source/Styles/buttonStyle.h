@@ -15,45 +15,69 @@
 
 /* ============================================================================== */
 // glow for anything that should light up (phosphor, neon...). draw() paints into an offscreen
-// layer at screen resolution, blurs it with melatonin, then lays the blurred copy down `passes`
-// times (more = stronger bloom) with the sharp copy on top. the layer is remade when the size
-// or screen scale changes, otherwise it's reused every frame
+// layer at half the screen's resolution (a blur looks the same either way, and it's a quarter of
+// the work), blurs it with melatonin, lays the blurred copy down `passes` times (more = stronger
+// bloom), then draws the sharp version straight on screen on top.
+// pass a contentKey that changes whenever what's drawn changes, and the layer is only redrawn
+// and re-blurred when it does; leave it at -1 to redraw every frame. area can be just the part
+// of the button that glows, which keeps the layer small
 class GlowLayer {
 public:
     explicit GlowLayer (int passesToDraw = 2) : passes (passesToDraw) {}
     
-    // radius is in component pixels; draw is called with a Graphics in component coordinates
+    // radius is in component pixels; drawFn is called with a Graphics in component coordinates
     template <typename DrawFn>
-    void draw (juce::Graphics& g, juce::Rectangle<float> area, float radius, DrawFn&& drawFn) {
-        float scale = g.getInternalContext().getPhysicalPixelScaleFactor();
+    void draw (juce::Graphics& g, juce::Rectangle<float> area, float radius, DrawFn&& drawFn,
+               bool drawSharp = true, juce::int64 contentKey = -1, float opacity = 1.f) {
+        float scale = 0.5f * g.getInternalContext().getPhysicalPixelScaleFactor();
         int w = juce::roundToInt (area.getWidth() * scale), h = juce::roundToInt (area.getHeight() * scale);
         if (w <= 0 || h <= 0)
             return;
         
-        size_t blurRadius = (size_t) juce::jmax (2, juce::roundToInt (radius * scale));
-        if (! layer.isValid() || layer.getWidth() != w || layer.getHeight() != h || blurRadius != lastRadius) {
+        size_t blurRadius = (size_t) juce::jmax (1, juce::roundToInt (radius * scale));
+        bool remade = false;
+        if (! layer.isValid() || layer.getWidth() != w || layer.getHeight() != h || blurRadius != lastRadius || area != lastArea) {
             layer = juce::Image (juce::Image::ARGB, w, h, true);
             blur.setRadius (blurRadius);
             lastRadius = blurRadius;
+            lastArea = area;
+            remade = true;
         }
         
-        layer.clear (layer.getBounds());
-        {
-            juce::Graphics lg (layer);
-            lg.addTransform (juce::AffineTransform::translation (-area.getX(), -area.getY()).scaled (scale));
-            drawFn (lg);
+        if (remade || contentKey < 0 || contentKey != lastKey) {
+            layer.clear (layer.getBounds());
+            {
+                juce::Graphics lg (layer);
+                lg.addTransform (juce::AffineTransform::translation (-area.getX(), -area.getY()).scaled (scale));
+                drawFn (lg);
+            }
+            blur.update (layer);
+            lastKey = contentKey;
         }
         
-        blur.update (layer);
         auto toScreen = juce::AffineTransform::scale (1.f / scale).translated (area.getX(), area.getY());
+        g.setOpacity (opacity);
         for (int i = 0; i < passes; ++i)
             g.drawImageTransformed (blur.render(), toScreen);
-        g.drawImageTransformed (layer, toScreen);
+        g.setOpacity (1.f);
+        
+        if (drawSharp)
+            drawFn (g);
+    }
+    
+    // a cheap key from a handful of values, for draw()'s contentKey
+    static juce::int64 keyFor (std::initializer_list<float> values) {
+        juce::uint64 key = 1469598103934665603ull;
+        for (float v : values)
+            key = (key ^ (juce::uint64) (juce::int64) std::round (v * 2048.f)) * 1099511628211ull;
+        return (juce::int64) (key >> 1);
     }
     
 private:
     int passes;
     size_t lastRadius = 0;
+    juce::int64 lastKey = -1;
+    juce::Rectangle<float> lastArea;
     juce::Image layer;
     melatonin::CachedBlur blur { 2 };
 };

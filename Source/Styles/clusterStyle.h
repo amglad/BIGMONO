@@ -105,6 +105,8 @@ public:
         
         makeTexture();
         makeDust();
+        needleShadow = {};   // remade at the right size on the next paint
+        hubShadow.setRadius (size * 0.01f).setOffset (0.f, size * 0.006f);
     }
     
     void paint (juce::Graphics& g, float presence, float mono, bool isOver, bool isDown) override {
@@ -253,6 +255,9 @@ private:
     std::vector<Speck> dust;
     std::vector<juce::Line<float>> scuffs;
     GlowLayer lampGlow { 2 };
+    juce::Image needleShadow;
+    float needleShadowScale = 0.f;
+    melatonin::DropShadow hubShadow { juce::Colours::black.withAlpha (0.6f), 4 };
     
     static juce::Rectangle<float> circleBounds (juce::Point<float> c, float r) { return juce::Rectangle<float> (r * 2.f, r * 2.f).withCentre (c); }
     static float degrees (float d) { return juce::degreesToRadians (d); }
@@ -359,17 +364,19 @@ private:
         g.setColour (juce::Colour (0xff1c2233));
         g.fillEllipse (monoDot);
         
-        lampGlow.draw (g, area, size * 0.018f, [&] (juce::Graphics& lg) {
+        // only the strip round the lamps glows, and it's only re-blurred when a lamp changes
+        auto lampArea = left.getBounds().getUnion (right.getBounds()).expanded (size * 0.05f);
+        lampGlow.draw (g, lampArea, size * 0.018f, [&] (juce::Graphics& lg) {
             lg.setColour (green.withAlpha (0.9f * arrows));
             lg.fillPath (left);
             lg.fillPath (right);
             lg.setColour (blue.withAlpha (0.9f * monoLit));
             lg.fillEllipse (monoDot);
-        });
+        }, true, GlowLayer::keyFor ({ arrows, monoLit }));
     }
     
     // thick white plastic needle with a short point at the tip, on a brushed aluminium hub
-    void drawNeedle (juce::Graphics& g, float rpm, float lit) const {
+    void drawNeedle (juce::Graphics& g, float rpm, float lit) {
         float angle = angleFor (rpm);
         float length = dialRadius * 0.92f, tail = dialRadius * 0.14f, width = size * 0.022f, point = size * 0.03f;
         auto toDial = juce::AffineTransform::rotation (angle).translated (centre);
@@ -384,8 +391,7 @@ private:
         needle.closeSubPath();
         needle.applyTransform (toDial);
         
-        juce::DropShadow (juce::Colours::black.withAlpha (0.75f), juce::roundToInt (size * 0.012f),
-                          { juce::roundToInt (size * 0.005f), juce::roundToInt (size * 0.01f) }).drawForPath (g, needle);
+        drawNeedleShadow (g, angle, length, tail, width, point);
         auto plastic = needleWhite.interpolatedWith (juce::Colour (0xff6a6862), 1.f - (0.4f + 0.6f * lit));
         g.setColour (plastic);
         g.fillPath (needle);
@@ -412,8 +418,9 @@ private:
         // brushed aluminium hub: a cool grey disc with fine concentric brushing and a dark centre
         float hub = size * 0.045f;
         auto hubBounds = circleBounds (centre, hub);
-        juce::DropShadow (juce::Colours::black.withAlpha (0.6f), juce::roundToInt (size * 0.01f),
-                          { 0, juce::roundToInt (size * 0.006f) }).drawForPath (g, [&] { juce::Path p; p.addEllipse (hubBounds); return p; }());
+        juce::Path hubPath;
+        hubPath.addEllipse (hubBounds);
+        hubShadow.render (g, hubPath);
         juce::ColourGradient metal (juce::Colour (0xffc9cbcc), centre.translated (-hub * 0.5f, -hub * 0.6f),
                                     juce::Colour (0xff6c6f72), centre.translated (hub * 0.7f, hub * 0.8f), false);
         metal.addColour (0.5, juce::Colour (0xffa4a7a9));
@@ -428,6 +435,42 @@ private:
         g.drawEllipse (hubBounds, juce::jmax (0.75f, size * 0.002f));
         g.setColour (juce::Colour (0xff2a2b2c));
         g.fillEllipse (circleBounds (centre, hub * 0.18f));
+    }
+    
+    // the needle's shadow is blurred once, pointing straight up, then just rotated into place each
+    // frame (re-blurring a turning shape every frame is what made it heavy). the offset stays the
+    // same way round, down and to the right, as if the light's fixed above the dash
+    void drawNeedleShadow (juce::Graphics& g, float angle, float length, float tail, float width, float point) {
+        float scale = g.getInternalContext().getPhysicalPixelScaleFactor();
+        float blurRadius = size * 0.012f, pad = blurRadius * 3.f;
+        
+        if (! needleShadow.isValid() || needleShadowScale != scale) {
+            needleShadowScale = scale;
+            int w = juce::roundToInt ((width + pad * 2.f) * scale), h = juce::roundToInt ((length + tail + pad * 2.f) * scale);
+            juce::Image silhouette (juce::Image::ARGB, juce::jmax (1, w), juce::jmax (1, h), true);
+            {
+                juce::Graphics sg (silhouette);
+                sg.addTransform (juce::AffineTransform::translation (width * 0.5f + pad, length + pad).scaled (scale));
+                juce::Path p;
+                p.startNewSubPath (0.f, -length);
+                p.lineTo (width * 0.5f, -length + point);
+                p.lineTo (width * 0.5f, tail);
+                p.lineTo (-width * 0.5f, tail);
+                p.lineTo (-width * 0.5f, -length + point);
+                p.closeSubPath();
+                sg.setColour (juce::Colours::black.withAlpha (0.75f));
+                sg.fillPath (p);
+            }
+            melatonin::CachedBlur blur ((size_t) juce::jmax (1, juce::roundToInt (blurRadius * scale)));
+            needleShadow = blur.render (silhouette).createCopy();
+        }
+        
+        // image space -> needle space (pivot at the origin, pointing up) -> rotated onto the dial
+        auto placement = juce::AffineTransform::scale (1.f / scale)
+                             .translated (-(width * 0.5f + pad), -(length + pad))
+                             .rotated (angle)
+                             .translated (centre + juce::Point<float> (size * 0.005f, size * 0.01f));
+        g.drawImageTransformed (needleShadow, placement);
     }
     
     // the glass: a soft glare across it, dust, a few fine scuffs
