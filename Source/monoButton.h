@@ -15,6 +15,10 @@
 #include "Styles/cleanStyle.h"
 #include "Styles/blueprintStyle.h"
 #include "Styles/radarStyle.h"
+#include "Styles/neonStyle.h"
+#include "Styles/ramsStyle.h"
+#include "Styles/eamesStyle.h"
+#include "Styles/clusterStyle.h"
 
 /* ============================================================================== */
 // draws whichever style is chosen, and animates both switching styles and stereo/mono.
@@ -28,6 +32,10 @@ public:
         styles.push_back (std::make_unique<CleanStyle>());
         styles.push_back (std::make_unique<BlueprintStyle>());
         styles.push_back (std::make_unique<RadarStyle>());
+        styles.push_back (std::make_unique<NeonStyle>());
+        styles.push_back (std::make_unique<RamsStyle>());
+        styles.push_back (std::make_unique<EamesStyle>());
+        styles.push_back (std::make_unique<ClusterStyle>());
     }
     
     ~MonoButton () {}
@@ -72,6 +80,57 @@ public:
         styles[(size_t) shownStyle]->paint (g, presence, mono, isOver, isDown);
     }
     
+    // some styles have a part you can drag (like a switch knob). grabbing it drags instead of
+    // clicking; anywhere else, or a grab that barely moves, still toggles as a normal click
+    void mouseMove (const juce::MouseEvent& e) override {
+        setMouseCursor (canDragAt (e.position) ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
+        juce::Button::mouseMove (e);
+    }
+    
+    void mouseDown (const juce::MouseEvent& e) override {
+        dragging = canDragAt (e.position);
+        if (! dragging) {
+            juce::Button::mouseDown (e);
+            return;
+        }
+        
+        dragStart = e.position;
+        dragStartMono = mono;
+        dragMoved = false;
+    }
+    
+    void mouseDrag (const juce::MouseEvent& e) override {
+        if (! dragging) {
+            juce::Button::mouseDrag (e);
+            return;
+        }
+        
+        if (e.position.getDistanceFrom (dragStart) > 3.f)
+            dragMoved = true;
+        
+        if (dragMoved) {
+            mono = styles[(size_t) shownStyle]->dragTo (dragStart, dragStartMono, e.position);
+            repaint();
+        }
+    }
+    
+    void mouseUp (const juce::MouseEvent& e) override {
+        if (! dragging) {
+            juce::Button::mouseUp (e);
+            return;
+        }
+        
+        dragging = false;
+        
+        // a grab that didn't go anywhere is just a click; otherwise land on whichever side it's
+        // nearer, and the usual animation carries it the rest of the way
+        bool toMono = dragMoved ? mono >= 0.5f : ! getToggleState();
+        if (toMono != getToggleState())
+            setToggleState (toMono, juce::sendNotificationSync);   // tells the MONO parameter too
+        
+        startAnimating();
+    }
+    
     // also called when the toggle state changes, from a click or from the parameter
     void buttonStateChanged() override {
         float monoTarget = getToggleState() ? 1.f : 0.f;
@@ -89,6 +148,13 @@ private:
     int shownStyle = 0, targetStyle = 0;
     float presence = 1.f, mono = 0.f;
     bool animating = false;
+    bool dragging = false, dragMoved = false;
+    juce::Point<float> dragStart;
+    float dragStartMono = 0.f;
+    
+    bool canDragAt (juce::Point<float> p) const {
+        return shownStyle == targetStyle && presence >= 1.f && styles[(size_t) shownStyle]->canDrag (p, mono);
+    }
     
     void startAnimating() { animating = true; }
     
@@ -98,7 +164,7 @@ private:
         
         float elapsed = (float) vBlank.getFrameSeconds();
         
-        // leaving takes 0.25s, coming in takes 0.5s
+        // leaving takes 0.25s, coming in takes as long as the style asks (0.5s unless it says otherwise)
         if (shownStyle != targetStyle) {
             presence -= elapsed / 0.25f;
             
@@ -109,12 +175,13 @@ private:
             }
         }
         else {
-            presence = juce::jmin (1.f, presence + elapsed / 0.5f);
+            presence = juce::jmin (1.f, presence + elapsed / styles[(size_t) shownStyle]->entranceSeconds());
         }
         
-        // stereo/mono change takes 0.2s
+        // stereo/mono change takes 0.2s, unless it's being dragged by hand
         float monoTarget = getToggleState() ? 1.f : 0.f;
-        mono += juce::jlimit (-elapsed / 0.2f, elapsed / 0.2f, monoTarget - mono);
+        if (! dragging)
+            mono += juce::jlimit (-elapsed / 0.2f, elapsed / 0.2f, monoTarget - mono);
         
         auto& style = *styles[(size_t) shownStyle];
         style.advance (elapsed);

@@ -27,6 +27,10 @@ public:
     //==============================================================================
     void paint (juce::Graphics&) override;
     void resized() override;
+    
+    // left and right arrow keys step through the button styles, the same as the arrows
+    bool keyPressed (const juce::KeyPress&) override;
+    void parentHierarchyChanged() override;
 
 private:
     // This reference is provided as a quick way for your editor to
@@ -38,6 +42,8 @@ private:
     // arrows step through the button styles, which are saved in the STYLE parameter
     ArrowButton leftArrow {false};
     ArrowButton rightArrow {true};
+    void stepStyle (int direction);
+    
     juce::ParameterAttachment styleAttachment {*audioProcessor.getApvts().getParameter ("STYLE"), [this] (float value) { monoButton.setStyle (juce::roundToInt (value)); }};
 
 

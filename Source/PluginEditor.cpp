@@ -22,16 +22,11 @@ BIGMONOAudioProcessorEditor::BIGMONOAudioProcessorEditor (BIGMONOAudioProcessor&
     addAndMakeVisible (rightArrow);
     
     // wraps around at either end
-    leftArrow.onClick = [this] {
-        int style = (monoButton.getStyle() + monoButton.getNumStyles() - 1) % monoButton.getNumStyles();
-        monoButton.setStyle (style);
-        styleAttachment.setValueAsCompleteGesture ((float) style);
-    };
-    rightArrow.onClick = [this] {
-        int style = (monoButton.getStyle() + 1) % monoButton.getNumStyles();
-        monoButton.setStyle (style);
-        styleAttachment.setValueAsCompleteGesture ((float) style);
-    };
+    leftArrow.onClick = [this] { stepStyle (-1); };
+    rightArrow.onClick = [this] { stepStyle (1); };
+    
+    // so the arrow keys work: key presses the buttons don't use come up to here
+    setWantsKeyboardFocus (true);
     styleAttachment.sendInitialUpdate();
     
     // host can resize, but always at the same aspect ratio
@@ -43,6 +38,28 @@ BIGMONOAudioProcessorEditor::BIGMONOAudioProcessorEditor (BIGMONOAudioProcessor&
 
 BIGMONOAudioProcessorEditor::~BIGMONOAudioProcessorEditor()
 {
+}
+
+void BIGMONOAudioProcessorEditor::stepStyle (int direction)
+{
+    int count = monoButton.getNumStyles();
+    int style = (monoButton.getStyle() + direction + count) % count;
+    monoButton.setStyle (style);
+    styleAttachment.setValueAsCompleteGesture ((float) style);
+}
+
+bool BIGMONOAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
+{
+    if (key == juce::KeyPress::leftKey)  { stepStyle (-1); return true; }
+    if (key == juce::KeyPress::rightKey) { stepStyle (1);  return true; }
+    return false;
+}
+
+// take keyboard focus once the window's up, so the arrow keys work without clicking first
+void BIGMONOAudioProcessorEditor::parentHierarchyChanged()
+{
+    if (isShowing())
+        grabKeyboardFocus();
 }
 
 //==============================================================================

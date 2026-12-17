@@ -21,6 +21,10 @@
         <FILE id="cLnSt1" name="cleanStyle.h" compile="0" resource="0" file="Source/Styles/cleanStyle.h"/>
         <FILE id="bLuPr2" name="blueprintStyle.h" compile="0" resource="0" file="Source/Styles/blueprintStyle.h"/>
         <FILE id="rDrSt4" name="radarStyle.h" compile="0" resource="0" file="Source/Styles/radarStyle.h"/>
+        <FILE id="nEoNs5" name="neonStyle.h" compile="0" resource="0" file="Source/Styles/neonStyle.h"/>
+        <FILE id="rAmSs6" name="ramsStyle.h" compile="0" resource="0" file="Source/Styles/ramsStyle.h"/>
+        <FILE id="eAmSs7" name="eamesStyle.h" compile="0" resource="0" file="Source/Styles/eamesStyle.h"/>
+        <FILE id="cLuSt8" name="clusterStyle.h" compile="0" resource="0" file="Source/Styles/clusterStyle.h"/>
       </GROUP>
       <GROUP id="{BA4D87C3-CF79-3E42-AE3B-0412C966370C}" name="Assets">
         <FILE id="u8jzPd" name="Agave-Regular.ttf" compile="0" resource="1" file="Assets/Agave-Regular.ttf"/>

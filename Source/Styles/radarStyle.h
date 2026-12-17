@@ -81,8 +81,7 @@ public:
         // terminal mono, like a scope readout
         labelFont = BIGMONO::Fonts::agave().withHeight (size * 0.05f).withExtraKerningFactor (0.25f);
         smallFont = BIGMONO::Fonts::agave().withHeight (size * 0.032f).withExtraKerningFactor (0.1f);
-        
-        layer = {};   // remade at the right size on the next paint
+
     }
     
     void paint (juce::Graphics& g, float presence, float mono, bool isOver, bool isDown) override {
@@ -134,8 +133,7 @@ public:
         g.fillRect (screen.withY (bandY - size * 0.08f).withHeight (size * 0.16f));
         
         // everything in phosphor, drawn once sharp and once blurred underneath for the glow
-        float scale = g.getInternalContext().getPhysicalPixelScaleFactor();
-        drawGlowing (g, scale, [&] (juce::Graphics& lg) { drawPhosphor (lg, f); });
+        glow.draw (g, area, size * 0.03f, [&] (juce::Graphics& lg) { drawPhosphor (lg, f); });
         
         // scan lines, dark edge and a soft reflection on the glass
         g.setColour (juce::Colours::black.withAlpha (0.28f));
@@ -185,38 +183,10 @@ private:
     juce::Font labelFont { juce::FontOptions() }, smallFont { juce::FontOptions() };
     std::array<Speck, 14> clutter;
     
-    juce::Image layer;
-    melatonin::CachedBlur glow { 12 };
+    GlowLayer glow { 2 };
     melatonin::InnerShadow innerShadow { juce::Colours::black.withAlpha (0.8f), 18 };
     
     static juce::Rectangle<float> circleBounds (juce::Point<float> c, float r) { return juce::Rectangle<float> (r * 2.f, r * 2.f).withCentre (c); }
-    
-    // draws onto an offscreen layer at screen resolution, then lays down the blurred copy twice
-    // (for a strong bloom) and the sharp copy on top
-    template <typename DrawFn>
-    void drawGlowing (juce::Graphics& g, float scale, DrawFn&& draw) {
-        int w = juce::roundToInt (area.getWidth() * scale), h = juce::roundToInt (area.getHeight() * scale);
-        if (w <= 0 || h <= 0)
-            return;
-        
-        if (! layer.isValid() || layer.getWidth() != w || layer.getHeight() != h) {
-            layer = juce::Image (juce::Image::ARGB, w, h, true);
-            glow.setRadius ((size_t) juce::jmax (2, juce::roundToInt (size * 0.03f * scale)));
-        }
-        
-        layer.clear (layer.getBounds());
-        {
-            juce::Graphics lg (layer);
-            lg.addTransform (juce::AffineTransform::translation (-area.getX(), -area.getY()).scaled (scale));
-            draw (lg);
-        }
-        
-        glow.update (layer);
-        auto toScreen = juce::AffineTransform::scale (1.f / scale).translated (area.getX(), area.getY());
-        g.drawImageTransformed (glow.render(), toScreen);
-        g.drawImageTransformed (glow.render(), toScreen);
-        g.drawImageTransformed (layer, toScreen);
-    }
     
     void drawPhosphor (juce::Graphics& g, const Frame& f) {
         float ink = f.ink * f.flicker;
