@@ -158,6 +158,11 @@ public:
         housingLayer.draw (g, area, GlowLayer::keyFor ({ housing }), [&] (juce::Graphics& g) {
             juce::Path housingPath;
             housingPath.addEllipse (circleBounds (centre, housingRadius));
+            
+            // a light, soft shadow so the gauge sits on the window instead of looking cut out
+            housingShadow.setRadius (size * 0.045f).setOffset (0.f, size * 0.01f);
+            housingShadow.setOpacity (housing);
+            housingShadow.render (g, housingPath);
             {
                 juce::Graphics::ScopedSaveState clip (g);
                 g.reduceClipRegion (housingPath);
@@ -268,6 +273,7 @@ private:
     std::vector<juce::Line<float>> scuffs;
     GlowLayer lampGlow { 2 };
     CachedLayer housingLayer, dialLayer, glassLayer;
+    melatonin::DropShadow housingShadow { juce::Colours::black.withAlpha (0.3f), 12 };
     juce::Image needleShadow;
     float needleShadowScale = 0.f;
     melatonin::DropShadow hubShadow { juce::Colours::black.withAlpha (0.6f), 4 };

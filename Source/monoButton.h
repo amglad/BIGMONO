@@ -36,15 +36,15 @@ public:
         
         styles.push_back (std::make_unique<CleanStyle>());
         styles.push_back (std::make_unique<SplitStyle>());
-        styles.push_back (std::make_unique<NeonStyle>());
         styles.push_back (std::make_unique<BlueprintStyle>());
         styles.push_back (std::make_unique<RadarStyle>());
+        styles.push_back (std::make_unique<NeonStyle>());
         styles.push_back (std::make_unique<RamsStyle>());
         styles.push_back (std::make_unique<EamesStyle>());
-        styles.push_back (std::make_unique<ClusterStyle>());
-        styles.push_back (std::make_unique<RetroMacStyle>());
         styles.push_back (std::make_unique<ScopeStyle> (scope));
         styles.push_back (std::make_unique<RailwayClockStyle>());
+        styles.push_back (std::make_unique<ClusterStyle>());
+        styles.push_back (std::make_unique<RetroMacStyle>());
     }
     
     ~MonoButton () {}
