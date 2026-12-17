@@ -13,7 +13,9 @@
             file="Source/PluginEditor.cpp"/>
       <FILE id="wRIqQZ" name="PluginEditor.h" compile="0" resource="0" file="Source/PluginEditor.h"/>
       <FILE id="mg8qnR" name="monoButton.h" compile="0" resource="0" file="Source/monoButton.h"/>
-      <FILE id="jwIjac" name="AssetManager.h" compile="0" resource="0" file="Source/AssetManager.h"/>
+      <FILE id="bStyl3" name="buttonStyles.h" compile="0" resource="0" file="Source/buttonStyles.h"/>
+      <FILE id="aRwBt7" name="arrowButton.h" compile="0" resource="0" file="Source/arrowButton.h"/>
+      <FILE id="aSsts4" name="Assets.h" compile="0" resource="0" file="Source/Assets.h"/>
       <GROUP id="{BA4D87C3-CF79-3E42-AE3B-0412C966370C}" name="BinaryData">
         <FILE id="xl5pPH" name="museoSans.ttf" compile="0" resource="1" file="Source/BinaryData/museoSans.ttf"/>
         <FILE id="MaUDAb" name="museoSansBold.ttf" compile="0" resource="1"

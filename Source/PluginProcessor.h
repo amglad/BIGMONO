@@ -9,7 +9,6 @@
 #pragma once
 
 #include <JuceHeader.h>
-#include "AssetManager.h"
 
 //==============================================================================
 /**
@@ -54,9 +53,6 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
     
-    // get asset manager
-    AssetManager* getAssetManagerPtr() const noexcept { return assetManager; }
-    
     // get apvts
     juce::AudioProcessorValueTreeState& getApvts() noexcept { return apvts; }
 
@@ -70,8 +66,6 @@ private:
     
     /* ramps between stereo and mono so toggling doesn't click */
     juce::SmoothedValue<float> monoAmount;
-    
-    juce::SharedResourcePointer<AssetManager> assetManager;
     
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BIGMONOAudioProcessor)

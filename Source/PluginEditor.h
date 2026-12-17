@@ -10,9 +10,10 @@
 
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
-#include "AssetManager.h"
+#include "Assets.h"
 
 #include "monoButton.h"
+#include "arrowButton.h"
 
 //==============================================================================
 /**
@@ -26,44 +27,18 @@ public:
     //==============================================================================
     void paint (juce::Graphics&) override;
     void resized() override;
-    
-//    int windowWidth = 400;
-//    int windowHeight = 450;
-//    
-//    int buttonWidth = 250;
-//    int buttonHeight = 250;
-//    int buttonX = 75;
-//    int buttonY = 150;
-//    
-//    float labelFontHeight = 80;
-//    int labelWidth = 400;
-//    int labelHeight = 100;
-//    int labelX = 0;
-//    int labelY = 40;
-//
-//    
-//    juce::Font defaultSansFont() noexcept
-//    {
-//        return { juce::Typeface::createSystemTypefaceFor (BinaryData::museoSans_ttf, BinaryData::museoSans_ttfSize) };
-//    }
-//    
-//    juce::Font defaultSansBoldFont() noexcept
-//    {
-//        return { juce::Typeface::createSystemTypefaceFor (BinaryData::museoSansBold_ttf, BinaryData::museoSansBold_ttfSize) };
-//    }
-//    
-//    juce::Label bigMonoLabel;
-//    
-//    MonoButton monoButton {imageManager};
 
 private:
     // This reference is provided as a quick way for your editor to
     // access the processor object that created it.
     BIGMONOAudioProcessor& audioProcessor;
-    AssetManager* assetManager;
-    
-    MonoButton monoButton {assetManager};
+    MonoButton monoButton;
     juce::AudioProcessorValueTreeState::ButtonAttachment monoAttachment {audioProcessor.getApvts(), "MONO", monoButton};
+    
+    // arrows step through the button styles, which are saved in the STYLE parameter
+    ArrowButton leftArrow {false};
+    ArrowButton rightArrow {true};
+    juce::ParameterAttachment styleAttachment {*audioProcessor.getApvts().getParameter ("STYLE"), [this] (float value) { monoButton.setStyle (juce::roundToInt (value)); }};
 
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BIGMONOAudioProcessorEditor)

@@ -11,17 +11,34 @@
 
 //==============================================================================
 BIGMONOAudioProcessorEditor::BIGMONOAudioProcessorEditor (BIGMONOAudioProcessor& p)
-    : AudioProcessorEditor (&p), audioProcessor (p), assetManager (p.getAssetManagerPtr())
+    : AudioProcessorEditor (&p), audioProcessor (p)
 {
     // Make sure that before the constructor has finished, you've set the
     // editor's size to whatever you need it to be.
     
     // mono button (state lives in the MONO parameter via monoAttachment)
     addAndMakeVisible (monoButton);
+    addAndMakeVisible (leftArrow);
+    addAndMakeVisible (rightArrow);
     
-    setResizable (true, true);
-    setResizeLimits (200, 200, 1000, 1000);
-    setSize (400, 400);
+    // wraps around at either end
+    leftArrow.onClick = [this] {
+        int style = (monoButton.getStyle() + monoButton.getNumStyles() - 1) % monoButton.getNumStyles();
+        monoButton.setStyle (style);
+        styleAttachment.setValueAsCompleteGesture ((float) style);
+    };
+    rightArrow.onClick = [this] {
+        int style = (monoButton.getStyle() + 1) % monoButton.getNumStyles();
+        monoButton.setStyle (style);
+        styleAttachment.setValueAsCompleteGesture ((float) style);
+    };
+    styleAttachment.sendInitialUpdate();
+    
+    // host can resize, but always at the same aspect ratio
+    setResizable (true, false);
+    setResizeLimits (240, 200, 1200, 1000);
+    getConstrainer()->setFixedAspectRatio (480.0 / 400.0);
+    setSize (480, 400);
 }
 
 BIGMONOAudioProcessorEditor::~BIGMONOAudioProcessorEditor()
@@ -31,14 +48,7 @@ BIGMONOAudioProcessorEditor::~BIGMONOAudioProcessorEditor()
 //==============================================================================
 void BIGMONOAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colours::whitesmoke);
-    
-//    g.setColour (juce::Colours::black);
-//    g.setFont (juce::Font("Helvetica Neue", 15.f, juce::Font::plain));
-//    g.drawText ("GLADAUDIO", 5, getHeight()-16, getWidth()-5, 15, juce::Justification::topLeft, false);
-    
-//    g.setFont (juce::Font("Helvetica Neue", 8.f, juce::Font::plain));
-//    g.drawText ("TM", 82, getHeight()-15, getWidth()-82, 15, juce::Justification::topLeft, false);
+    g.fillAll (BIGMONO::Colours::background);
 }
 
 void BIGMONOAudioProcessorEditor::resized()
@@ -46,6 +56,10 @@ void BIGMONOAudioProcessorEditor::resized()
     // This is generally where you'll want to lay out the positions of any
     // subcomponents in your editor..
     
-    // button fills the window and stretches with it
-    monoButton.setBounds (getLocalBounds());
+    // laid out at 480 x 400, scaled to the current window size
+    float scale = getWidth() / 480.f;
+    
+    leftArrow.setBounds ((juce::Rectangle<float> (0.f, 0.f, 40.f, 400.f) * scale).toNearestInt());
+    monoButton.setBounds ((juce::Rectangle<float> (40.f, 0.f, 400.f, 400.f) * scale).toNearestInt());
+    rightArrow.setBounds ((juce::Rectangle<float> (440.f, 0.f, 40.f, 400.f) * scale).toNearestInt());
 }

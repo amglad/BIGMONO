@@ -205,8 +205,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout BIGMONOAudioProcessor::creat
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> parameters;
 
     const int versionHint_0 = 1;
+    const int versionHint_1 = 2;
     
     parameters.push_back (std::make_unique<juce::AudioParameterBool> (juce::ParameterID {"MONO", versionHint_0}, "Mono", false));
+    
+    // which button style is showing, room for up to 10
+    parameters.push_back (std::make_unique<juce::AudioParameterInt> (juce::ParameterID {"STYLE", versionHint_1}, "Button Style", 0, 9, 0,
+                                                                     juce::AudioParameterIntAttributes().withAutomatable (false)));
 
     return {parameters.begin(), parameters.end()};
 }
