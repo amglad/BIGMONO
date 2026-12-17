@@ -94,6 +94,7 @@ void BIGMONOAudioProcessor::changeProgramName (int index, const juce::String& ne
 void BIGMONOAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     monoAmount.reset (sampleRate, 0.02);
+    scopeBuffer.setSampleRate (sampleRate);
     monoAmount.setCurrentAndTargetValue (monoParam->load() > 0.5f ? 1.f : 0.f);
 }
 
@@ -148,7 +149,10 @@ void BIGMONOAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     
     // mono layouts, or stereo with nothing to do, pass straight through
     if (buffer.getNumChannels() < 2 || (! monoAmount.isSmoothing() && monoAmount.getTargetValue() == 0.f))
+    {
+        scopeBuffer.push (buffer);
         return;
+    }
     
     auto* leftChannel = buffer.getWritePointer (0);
     auto* rightChannel = buffer.getWritePointer (1);
@@ -174,6 +178,8 @@ void BIGMONOAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
             rightChannel[sample] += amount * (monoSample - rightChannel[sample]);
         }
     }
+    
+    scopeBuffer.push (buffer);
 }
 
 //==============================================================================
@@ -210,7 +216,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BIGMONOAudioProcessor::creat
     parameters.push_back (std::make_unique<juce::AudioParameterBool> (juce::ParameterID {"MONO", versionHint_0}, "Mono", false));
     
     // which button style is showing, room for up to 10
-    parameters.push_back (std::make_unique<juce::AudioParameterInt> (juce::ParameterID {"STYLE", versionHint_1}, "Button Style", 0, 9, 0,
+    parameters.push_back (std::make_unique<juce::AudioParameterInt> (juce::ParameterID {"STYLE", versionHint_1}, "Button Style", 0, 31, 0,
                                                                      juce::AudioParameterIntAttributes().withAutomatable (false)));
 
     return {parameters.begin(), parameters.end()};

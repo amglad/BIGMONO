@@ -9,6 +9,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "ScopeBuffer.h"
 
 //==============================================================================
 /**
@@ -55,6 +56,9 @@ public:
     
     // get apvts
     juce::AudioProcessorValueTreeState& getApvts() noexcept { return apvts; }
+    
+    // the output as it leaves the plugin, for the oscilloscope style to draw
+    const ScopeBuffer& getScopeBuffer() const noexcept { return scopeBuffer; }
 
 
 private:
@@ -66,6 +70,9 @@ private:
     
     /* ramps between stereo and mono so toggling doesn't click */
     juce::SmoothedValue<float> monoAmount;
+    
+    /* last few thousand output samples, read by the UI */
+    ScopeBuffer scopeBuffer;
     
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BIGMONOAudioProcessor)

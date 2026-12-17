@@ -16,10 +16,12 @@
       <FILE id="aRwBt7" name="arrowButton.h" compile="0" resource="0" file="Source/arrowButton.h"/>
       <FILE id="aSsts4" name="Assets.h" compile="0" resource="0" file="Source/Assets.h"/>
       <FILE id="KdNnFR" name="CappedVBlank.h" compile="0" resource="0" file="Source/CappedVBlank.h"/>
+      <FILE id="sCoPbF" name="ScopeBuffer.h" compile="0" resource="0" file="Source/ScopeBuffer.h"/>
       <GROUP id="{6E2A41C8-3B7D-4F15-9A0C-52D8E1B7F4A3}" name="Styles">
         <FILE id="bStyl3" name="buttonStyle.h" compile="0" resource="0" file="Source/Styles/buttonStyle.h"/>
         <FILE id="cLnSt1" name="cleanStyle.h" compile="0" resource="0" file="Source/Styles/cleanStyle.h"/>
-        <FILE id="bLuPr2" name="blueprintStyle.h" compile="0" resource="0" file="Source/Styles/blueprintStyle.h"/>
+        <FILE id="bLuPr2" name="blueprintStyle.h" compile="0" resource="0"
+              file="Source/Styles/blueprintStyle.h"/>
         <FILE id="rDrSt4" name="radarStyle.h" compile="0" resource="0" file="Source/Styles/radarStyle.h"/>
         <FILE id="nEoNs5" name="neonStyle.h" compile="0" resource="0" file="Source/Styles/neonStyle.h"/>
         <FILE id="rAmSs6" name="ramsStyle.h" compile="0" resource="0" file="Source/Styles/ramsStyle.h"/>
@@ -27,20 +29,31 @@
         <FILE id="cLuSt8" name="clusterStyle.h" compile="0" resource="0" file="Source/Styles/clusterStyle.h"/>
         <FILE id="sPlTs9" name="splitStyle.h" compile="0" resource="0" file="Source/Styles/splitStyle.h"/>
         <FILE id="rTmCs0" name="retroMacStyle.h" compile="0" resource="0" file="Source/Styles/retroMacStyle.h"/>
+        <FILE id="sCoPe1" name="scopeStyle.h" compile="0" resource="0" file="Source/Styles/scopeStyle.h"/>
+        <FILE id="rLwCk3" name="railwayClockStyle.h" compile="0" resource="0"
+              file="Source/Styles/railwayClockStyle.h"/>
       </GROUP>
       <GROUP id="{BA4D87C3-CF79-3E42-AE3B-0412C966370C}" name="Assets">
         <FILE id="W5MIBH" name="ChicagoFLF.ttf" compile="0" resource="1" file="Assets/ChicagoFLF.ttf"/>
-        <FILE id="u8jzPd" name="Agave-Regular.ttf" compile="0" resource="1" file="Assets/Agave-Regular.ttf"/>
-        <FILE id="e0IgxL" name="AlbertSans-Regular.ttf" compile="0" resource="1" file="Assets/AlbertSans-Regular.ttf"/>
+        <FILE id="u8jzPd" name="Agave-Regular.ttf" compile="0" resource="1"
+              file="Assets/Agave-Regular.ttf"/>
+        <FILE id="e0IgxL" name="AlbertSans-Regular.ttf" compile="0" resource="1"
+              file="Assets/AlbertSans-Regular.ttf"/>
         <FILE id="d6Gncf" name="Beef.ttf" compile="0" resource="1" file="Assets/Beef.ttf"/>
-        <FILE id="BAepfJ" name="CommitMono-350-Regular.otf" compile="0" resource="1" file="Assets/CommitMono-350-Regular.otf"/>
-        <FILE id="Bd0Kh8" name="JetBrainsMono-VariableFont_wght.ttf" compile="0" resource="1" file="Assets/JetBrainsMono-VariableFont_wght.ttf"/>
+        <FILE id="BAepfJ" name="CommitMono-350-Regular.otf" compile="0" resource="1"
+              file="Assets/CommitMono-350-Regular.otf"/>
+        <FILE id="Bd0Kh8" name="JetBrainsMono-VariableFont_wght.ttf" compile="0"
+              resource="1" file="Assets/JetBrainsMono-VariableFont_wght.ttf"/>
         <FILE id="oOOL8d" name="museoSans.ttf" compile="0" resource="1" file="Assets/museoSans.ttf"/>
-        <FILE id="KLzdoc" name="museoSansBold.ttf" compile="0" resource="1" file="Assets/museoSansBold.ttf"/>
+        <FILE id="KLzdoc" name="museoSansBold.ttf" compile="0" resource="1"
+              file="Assets/museoSansBold.ttf"/>
         <FILE id="J2isAj" name="Nexa Bold.otf" compile="0" resource="1" file="Assets/Nexa Bold.otf"/>
-        <FILE id="IhKtJ0" name="Nexa Regular.otf" compile="0" resource="1" file="Assets/Nexa Regular.otf"/>
-        <FILE id="RlgLKO" name="Prompt-Regular.ttf" compile="0" resource="1" file="Assets/Prompt-Regular.ttf"/>
-        <FILE id="mxgJTe" name="Roboto-VariableFont_wdth,wght.ttf" compile="0" resource="1" file="Assets/Roboto-VariableFont_wdth,wght.ttf"/>
+        <FILE id="IhKtJ0" name="Nexa Regular.otf" compile="0" resource="1"
+              file="Assets/Nexa Regular.otf"/>
+        <FILE id="RlgLKO" name="Prompt-Regular.ttf" compile="0" resource="1"
+              file="Assets/Prompt-Regular.ttf"/>
+        <FILE id="mxgJTe" name="Roboto-VariableFont_wdth,wght.ttf" compile="0"
+              resource="1" file="Assets/Roboto-VariableFont_wdth,wght.ttf"/>
       </GROUP>
     </GROUP>
   </MAINGROUP>
@@ -67,7 +80,7 @@
     <XCODE_MAC targetFolder="Builds/MacOSX">
       <CONFIGURATIONS>
         <CONFIGURATION isDebug="1" name="Debug" targetName="BIGMONO"/>
-        <CONFIGURATION isDebug="0" name="Release" targetName="BIGMONO"/>
+        <CONFIGURATION isDebug="0" name="Release" targetName="BIGMONO" enablePluginBinaryCopyStep="0"/>
       </CONFIGURATIONS>
       <MODULEPATHS>
         <MODULEPATH id="juce_audio_basics" path="ext/JUCE/modules"/>

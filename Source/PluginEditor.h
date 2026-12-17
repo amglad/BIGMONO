@@ -36,7 +36,7 @@ private:
     // This reference is provided as a quick way for your editor to
     // access the processor object that created it.
     BIGMONOAudioProcessor& audioProcessor;
-    MonoButton monoButton;
+    MonoButton monoButton { &audioProcessor.getScopeBuffer() };
     juce::AudioProcessorValueTreeState::ButtonAttachment monoAttachment {audioProcessor.getApvts(), "MONO", monoButton};
     
     // arrows step through the button styles, which are saved in the STYLE parameter

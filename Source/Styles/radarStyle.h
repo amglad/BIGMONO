@@ -294,10 +294,17 @@ private:
         melatonin::CachedBlur blur ((size_t) juce::jmax (1, juce::roundToInt (size * 0.03f * scale)));
         auto& blurred = blur.render (sharp);
         beamSprite = juce::Image (juce::Image::ARGB, d, d, true);
-        juce::Graphics bg (beamSprite);
-        bg.drawImageAt (blurred, 0, 0);
-        bg.drawImageAt (blurred, 0, 0);
-        bg.drawImageAt (sharp, 0, 0);
+        {
+            juce::Graphics bg (beamSprite);
+            bg.drawImageAt (blurred, 0, 0);
+            bg.drawImageAt (blurred, 0, 0);
+            bg.drawImageAt (sharp, 0, 0);
+        }
+        
+        // only the top-left quarter has anything in it (the beam points up and the trail runs back
+        // to the left), so keep just that and turning it each frame costs a quarter as much
+        int keep = juce::jmin (d, juce::roundToInt ((screenRadius + size * 0.03f * 3.f + thick) * scale));
+        beamSprite = beamSprite.getClippedImage ({ 0, 0, keep, keep }).createCopy();
     }
     
     // what moves with the beam: clutter, the contacts and their pings. drawn live, with soft

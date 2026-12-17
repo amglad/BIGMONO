@@ -13,14 +13,16 @@
 #include <JuceHeader.h>
 #include "CappedVBlank.h"
 #include "Styles/cleanStyle.h"
+#include "Styles/splitStyle.h"
+#include "Styles/neonStyle.h"
 #include "Styles/blueprintStyle.h"
 #include "Styles/radarStyle.h"
-#include "Styles/neonStyle.h"
 #include "Styles/ramsStyle.h"
 #include "Styles/eamesStyle.h"
 #include "Styles/clusterStyle.h"
-#include "Styles/splitStyle.h"
 #include "Styles/retroMacStyle.h"
+#include "Styles/scopeStyle.h"
+#include "Styles/railwayClockStyle.h"
 
 /* ============================================================================== */
 // draws whichever style is chosen, and animates both switching styles and stereo/mono.
@@ -28,18 +30,21 @@
 // is moving or an ambient style is showing - otherwise each refresh just returns
 class MonoButton : public juce::Button {
 public:
-    MonoButton() : juce::Button ("MonoButton") {
+    // scope is the processor's output, for the styles that draw the audio (can be null)
+    explicit MonoButton (const ScopeBuffer* scope = nullptr) : juce::Button ("MonoButton") {
         setClickingTogglesState (true);
         
         styles.push_back (std::make_unique<CleanStyle>());
+        styles.push_back (std::make_unique<SplitStyle>());
+        styles.push_back (std::make_unique<NeonStyle>());
         styles.push_back (std::make_unique<BlueprintStyle>());
         styles.push_back (std::make_unique<RadarStyle>());
-        styles.push_back (std::make_unique<NeonStyle>());
         styles.push_back (std::make_unique<RamsStyle>());
         styles.push_back (std::make_unique<EamesStyle>());
         styles.push_back (std::make_unique<ClusterStyle>());
-        styles.push_back (std::make_unique<SplitStyle>());
         styles.push_back (std::make_unique<RetroMacStyle>());
+        styles.push_back (std::make_unique<ScopeStyle> (scope));
+        styles.push_back (std::make_unique<RailwayClockStyle>());
     }
     
     ~MonoButton () {}
@@ -81,7 +86,10 @@ public:
         if (styles[(size_t) shownStyle]->isAmbient())
             startAnimating();
         
+        auto start = juce::Time::getMillisecondCounterHiRes();
         styles[(size_t) shownStyle]->paint (g, presence, mono, isOver, isDown);
+        lastPaintStart = start;
+        lastPaintMs = juce::Time::getMillisecondCounterHiRes() - start;
     }
     
     // some styles have a part you can drag (like a switch knob). grabbing it drags instead of
@@ -152,6 +160,8 @@ private:
     int shownStyle = 0, targetStyle = 0;
     float presence = 1.f, mono = 0.f;
     bool animating = false;
+    float unsteppedSeconds = 0.f;                     // time since the last step, while frames are skipped
+    double lastPaintStart = 0.0, lastPaintMs = 0.0;
     bool dragging = false, dragMoved = false;
     juce::Point<float> dragStart;
     float dragStartMono = 0.f;
@@ -166,7 +176,14 @@ private:
         if (! animating)
             return;
         
-        float elapsed = (float) vBlank.getFrameSeconds();
+        // if a style is slow to draw (a huge window, a debug build) it gets fewer frames rather
+        // than eating the host's whole UI thread: painting takes at most about half of it
+        unsteppedSeconds += (float) vBlank.getFrameSeconds();
+        if (juce::Time::getMillisecondCounterHiRes() - lastPaintStart < lastPaintMs * 2.0)
+            return;
+        
+        float elapsed = juce::jmin (unsteppedSeconds, 0.1f);
+        unsteppedSeconds = 0.f;
         
         // leaving takes 0.25s, coming in takes as long as the style asks (0.5s unless it says otherwise)
         if (shownStyle != targetStyle) {
