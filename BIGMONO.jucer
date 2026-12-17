@@ -13,13 +13,27 @@
             file="Source/PluginEditor.cpp"/>
       <FILE id="wRIqQZ" name="PluginEditor.h" compile="0" resource="0" file="Source/PluginEditor.h"/>
       <FILE id="mg8qnR" name="monoButton.h" compile="0" resource="0" file="Source/monoButton.h"/>
-      <FILE id="bStyl3" name="buttonStyles.h" compile="0" resource="0" file="Source/buttonStyles.h"/>
       <FILE id="aRwBt7" name="arrowButton.h" compile="0" resource="0" file="Source/arrowButton.h"/>
       <FILE id="aSsts4" name="Assets.h" compile="0" resource="0" file="Source/Assets.h"/>
-      <GROUP id="{BA4D87C3-CF79-3E42-AE3B-0412C966370C}" name="BinaryData">
-        <FILE id="xl5pPH" name="museoSans.ttf" compile="0" resource="1" file="Source/BinaryData/museoSans.ttf"/>
-        <FILE id="MaUDAb" name="museoSansBold.ttf" compile="0" resource="1"
-              file="Source/BinaryData/museoSansBold.ttf"/>
+      <FILE id="KdNnFR" name="CappedVBlank.h" compile="0" resource="0" file="Source/CappedVBlank.h"/>
+      <GROUP id="{6E2A41C8-3B7D-4F15-9A0C-52D8E1B7F4A3}" name="Styles">
+        <FILE id="bStyl3" name="buttonStyle.h" compile="0" resource="0" file="Source/Styles/buttonStyle.h"/>
+        <FILE id="cLnSt1" name="cleanStyle.h" compile="0" resource="0" file="Source/Styles/cleanStyle.h"/>
+        <FILE id="bLuPr2" name="blueprintStyle.h" compile="0" resource="0" file="Source/Styles/blueprintStyle.h"/>
+        <FILE id="rDrSt4" name="radarStyle.h" compile="0" resource="0" file="Source/Styles/radarStyle.h"/>
+      </GROUP>
+      <GROUP id="{BA4D87C3-CF79-3E42-AE3B-0412C966370C}" name="Assets">
+        <FILE id="u8jzPd" name="Agave-Regular.ttf" compile="0" resource="1" file="Assets/Agave-Regular.ttf"/>
+        <FILE id="e0IgxL" name="AlbertSans-Regular.ttf" compile="0" resource="1" file="Assets/AlbertSans-Regular.ttf"/>
+        <FILE id="d6Gncf" name="Beef.ttf" compile="0" resource="1" file="Assets/Beef.ttf"/>
+        <FILE id="BAepfJ" name="CommitMono-350-Regular.otf" compile="0" resource="1" file="Assets/CommitMono-350-Regular.otf"/>
+        <FILE id="Bd0Kh8" name="JetBrainsMono-VariableFont_wght.ttf" compile="0" resource="1" file="Assets/JetBrainsMono-VariableFont_wght.ttf"/>
+        <FILE id="oOOL8d" name="museoSans.ttf" compile="0" resource="1" file="Assets/museoSans.ttf"/>
+        <FILE id="KLzdoc" name="museoSansBold.ttf" compile="0" resource="1" file="Assets/museoSansBold.ttf"/>
+        <FILE id="J2isAj" name="Nexa Bold.otf" compile="0" resource="1" file="Assets/Nexa Bold.otf"/>
+        <FILE id="IhKtJ0" name="Nexa Regular.otf" compile="0" resource="1" file="Assets/Nexa Regular.otf"/>
+        <FILE id="RlgLKO" name="Prompt-Regular.ttf" compile="0" resource="1" file="Assets/Prompt-Regular.ttf"/>
+        <FILE id="mxgJTe" name="Roboto-VariableFont_wdth,wght.ttf" compile="0" resource="1" file="Assets/Roboto-VariableFont_wdth,wght.ttf"/>
       </GROUP>
     </GROUP>
   </MAINGROUP>
