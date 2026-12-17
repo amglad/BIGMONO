@@ -52,14 +52,24 @@ public:
     int getNumStyles() const noexcept { return (int) styles.size(); }
     int getStyle() const noexcept { return targetStyle; }
     
+    // the window colour behind the button: eases from one style's colour to the next as they
+    // swap. onBackgroundChanged is called whenever it moves
+    juce::Colour getBackground() const noexcept { return background; }
+    std::function<void()> onBackgroundChanged;
+    
     // current style animates out, then the new one animates in
     void setStyle (int index) {
         targetStyle = juce::jlimit (0, getNumStyles() - 1, index);
+        backgroundFrom = background;
+        backgroundTo = styles[(size_t) targetStyle]->backgroundColour();
+        backgroundMix = 0.f;
         
         // no animation while the editor is still opening
         if (! isShowing()) {
             shownStyle = targetStyle;
             presence = 1.f;
+            setBackground (backgroundTo);
+            backgroundMix = 1.f;
             styles[(size_t) shownStyle]->resized (square);
             repaint();
             return;
@@ -160,6 +170,16 @@ private:
     int shownStyle = 0, targetStyle = 0;
     float presence = 1.f, mono = 0.f;
     bool animating = false;
+    juce::Colour background { BIGMONO::Colours::background }, backgroundFrom { background }, backgroundTo { background };
+    float backgroundMix = 1.f;
+    
+    void setBackground (juce::Colour c) {
+        if (c == background)
+            return;
+        background = c;
+        if (onBackgroundChanged)
+            onBackgroundChanged();
+    }
     float unsteppedSeconds = 0.f;                     // time since the last step, while frames are skipped
     double lastPaintStart = 0.0, lastPaintMs = 0.0;
     bool dragging = false, dragMoved = false;
@@ -204,12 +224,19 @@ private:
         if (! dragging)
             mono += juce::jlimit (-elapsed / 0.2f, elapsed / 0.2f, monoTarget - mono);
         
+        // window colour eases across over the whole swap
+        if (backgroundMix < 1.f) {
+            backgroundMix = juce::jmin (1.f, backgroundMix + elapsed / 0.5f);
+            float t = backgroundMix * backgroundMix * (3.f - 2.f * backgroundMix);
+            setBackground (backgroundFrom.interpolatedWith (backgroundTo, t));
+        }
+        
         auto& style = *styles[(size_t) shownStyle];
         style.advance (elapsed);
         
         repaint();
         
-        if (shownStyle == targetStyle && presence >= 1.f && mono == monoTarget && ! style.isAmbient())
+        if (shownStyle == targetStyle && presence >= 1.f && mono == monoTarget && backgroundMix >= 1.f && ! style.isAmbient())
             animating = false;
     }
     

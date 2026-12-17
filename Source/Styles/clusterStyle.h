@@ -45,6 +45,8 @@ public:
         }
     }
     
+    juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::cluster; }
+    
     void resized (juce::Rectangle<float> bounds) override {
         area = bounds;
         size = bounds.getWidth();

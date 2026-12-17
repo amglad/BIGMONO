@@ -22,6 +22,8 @@ class EamesStyle : public ButtonStyle {
 public:
     EamesStyle() {}
     
+    juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::eames; }
+    
     void resized (juce::Rectangle<float> bounds) override {
         size = bounds.getWidth();
         centre = bounds.getCentre();

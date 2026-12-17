@@ -28,14 +28,29 @@
 namespace BIGMONO::Colours
 {
 
-/*  Window  */
-inline const juce::Colour background { 235, 235, 235 };
+/*  Window: the default, for any style that doesn't pick its own  */
+inline const juce::Colour background { 0xffeceae6 };
 
-/* Arrow buttons */
-inline const juce::Colour white { 240, 240, 240 };
+/*  Style arrows: dark on light windows, light on dark ones (arrowButton.h fades between them)  */
+inline const juce::Colour arrowDark  { 60, 62, 66 };
+inline const juce::Colour arrowLight { 240, 240, 240 };
 
-/*  Style arrows  */
-inline const juce::Colour arrow      { 60, 62, 66 };
+/*  Window colour behind each button style, in style order. The window eases from one to the
+    next as the styles swap  */
+namespace StyleBackgrounds
+{
+    inline const juce::Colour clean        { 0xffeceae6 };   // warm off-white
+    inline const juce::Colour split        { 0xffdde3df };   // pale cool grey-green, picks up the mint ring
+    inline const juce::Colour neon         { 0xff140a1c };   // near-black night purple, the street behind the sign
+    inline const juce::Colour blueprint    { 0xffd4dce5 };   // pale drafting-table blue-grey
+    inline const juce::Colour radar        { 0xff1b1c1d };   // near-black grey, a shade lighter than the bezel
+    inline const juce::Colour rams         { 0xffdddad3 };   // light warm grey, a step under the off-white face
+    inline const juce::Colour eames        { 0xffc8cbb3 };   // dusty sage, a mid-century wall
+    inline const juce::Colour cluster      { 0xff121110 };   // nearly black, the dash at night
+    inline const juce::Colour retroMac     { 0xffaab6bf };   // soft dusty blue, an old desktop colour
+    inline const juce::Colour scope        { 0xff1a1d21 };   // dark blue-grey instrument panel
+    inline const juce::Colour railwayClock { 0xffdedad2 };   // light warm stone, a station wall
+}
 
 } // BIGMONO::Colours
 

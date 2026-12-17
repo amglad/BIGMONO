@@ -45,6 +45,8 @@ public:
         lastWritten = written;
     }
     
+    juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::scope; }
+    
     void resized (juce::Rectangle<float> bounds) override {
         area = bounds;
         size = bounds.getWidth();

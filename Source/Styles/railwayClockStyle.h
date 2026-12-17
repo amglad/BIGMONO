@@ -30,6 +30,8 @@ public:
     bool isAmbient() const override { return true; }
     float entranceSeconds() const override { return 0.8f; }
     
+    juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::railwayClock; }
+    
     void resized (juce::Rectangle<float> bounds) override {
         area = bounds;
         size = bounds.getWidth();

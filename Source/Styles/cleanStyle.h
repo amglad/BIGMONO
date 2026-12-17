@@ -14,7 +14,7 @@
 #include "buttonStyle.h"
 
 /* ============================================================================== */
-// clean default: flat grey disc with a thin ring. mono fills it red from the centre.
+// clean default: flat off-white disc with a thin ring. mono fills it red from the centre.
 // comes in by popping up, tracing the ring on from the top, then showing the label
 class CleanStyle : public ButtonStyle {
 public:
@@ -22,6 +22,8 @@ public:
         stereoText = createTextPath ("stereo");
         monoText = createTextPath ("mono");
     }
+    
+    juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::clean; }
     
     void resized (juce::Rectangle<float> bounds) override {
         size = bounds.getWidth();
@@ -89,8 +91,10 @@ public:
     
 private:
     const juce::Colour red { 0xffe5341f };
-    const juce::Colour face { 0xffe8e8e8 };
-    const juce::Colour faceHover { 0xffe1e1e1 };
+    // the face is the window's own warm off-white, so at rest it's just the ring and the word;
+    // hover dims it to a soft grey-white. ring and text stay neutral silver-grey
+    const juce::Colour face { BIGMONO::Colours::StyleBackgrounds::clean };
+    const juce::Colour faceHover { 0xffe2e1df };
     const juce::Colour ringGrey { 0xffc2c2c2 };
     const juce::Colour textGrey { 0xff8c8c8c };
     

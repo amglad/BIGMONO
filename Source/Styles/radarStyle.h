@@ -35,6 +35,8 @@ public:
     bool isAmbient() const override { return true; }
     void advance (float seconds) override { time += seconds; }
     
+    juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::radar; }
+    
     void resized (juce::Rectangle<float> bounds) override {
         area = bounds;
         size = bounds.getWidth();

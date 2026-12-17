@@ -21,6 +21,8 @@ class BlueprintStyle : public ButtonStyle {
 public:
     BlueprintStyle() {}
     
+    juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::blueprint; }
+    
     void resized (juce::Rectangle<float> bounds) override {
         size = bounds.getWidth();
         centre = bounds.getCentre();

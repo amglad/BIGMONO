@@ -34,6 +34,8 @@ public:
         return unsmooth (along);   // paint eases mono into a position, so undo that here
     }
     
+    juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::rams; }
+    
     void resized (juce::Rectangle<float> bounds) override {
         area = bounds;
         faceLayer.reset();
@@ -92,7 +94,7 @@ public:
             auto faceBounds = circleBounds (centre, faceRadius);
             juce::Path facePath;
             facePath.addEllipse (faceBounds);
-            faceShadow.setOpacity (0.55f * face);
+            faceShadow.setOpacity (0.3f * face);
             faceShadow.render (g, facePath);
             g.setColour ((isOver ? faceHover : faceColour).withAlpha (face));
             g.fillPath (facePath);

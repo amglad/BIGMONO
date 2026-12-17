@@ -25,6 +25,13 @@ BIGMONOAudioProcessorEditor::BIGMONOAudioProcessorEditor (BIGMONOAudioProcessor&
     leftArrow.onClick = [this] { stepStyle (-1); };
     rightArrow.onClick = [this] { stepStyle (1); };
     
+    // each style has its own window colour; the arrows follow it
+    monoButton.onBackgroundChanged = [this] {
+        leftArrow.setBackground (monoButton.getBackground());
+        rightArrow.setBackground (monoButton.getBackground());
+        repaint();
+    };
+    
     // so the arrow keys work: key presses the buttons don't use come up to here
     setWantsKeyboardFocus (true);
     styleAttachment.sendInitialUpdate();
@@ -65,7 +72,7 @@ void BIGMONOAudioProcessorEditor::parentHierarchyChanged()
 //==============================================================================
 void BIGMONOAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (BIGMONO::Colours::background);
+    g.fillAll (monoButton.getBackground());
 }
 
 void BIGMONOAudioProcessorEditor::resized()

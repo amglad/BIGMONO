@@ -22,6 +22,8 @@ class SplitStyle : public ButtonStyle {
 public:
     SplitStyle() {}
     
+    juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::split; }
+    
     void resized (juce::Rectangle<float> bounds) override {
         size = bounds.getWidth();
         centre = bounds.getCentre();

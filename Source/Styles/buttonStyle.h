@@ -140,6 +140,9 @@ public:
     // a style that keeps moving while it sits there (ambient) gets advance() every frame it's shown
     virtual bool isAmbient() const { return false; }
     
+    // the window colour behind this style (the arrows turn dark or light to suit it)
+    virtual juce::Colour backgroundColour() const { return BIGMONO::Colours::background; }
+    
     // how long this style takes to come in (presence 0 -> 1). leaving is always quick
     virtual float entranceSeconds() const { return 0.5f; }
     virtual void advance (float /*seconds*/) {}

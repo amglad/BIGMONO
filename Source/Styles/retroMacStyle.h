@@ -25,6 +25,8 @@ class RetroMacStyle : public ButtonStyle {
 public:
     RetroMacStyle() {}
     
+    juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::retroMac; }
+    
     void resized (juce::Rectangle<float> bounds) override {
         area = bounds;
         size = bounds.getWidth();

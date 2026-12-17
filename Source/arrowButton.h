@@ -39,12 +39,23 @@ public:
         if (! isOver && ! isDown)
             return;
         
-        g.setColour (BIGMONO::Colours::arrow.withAlpha (isDown ? 0.9f : 0.55f));
+        g.setColour (ink.withAlpha (isDown ? 0.9f : 0.55f));
         g.strokePath (chevron, juce::PathStrokeType (stroke, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    
+    // dark on a light window, light on a dark one
+    void setBackground (juce::Colour background) {
+        float t = juce::jlimit (0.f, 1.f, (0.62f - background.getPerceivedBrightness()) / 0.2f);
+        auto newInk = BIGMONO::Colours::arrowDark.interpolatedWith (BIGMONO::Colours::arrowLight, t);
+        if (newInk != ink) {
+            ink = newInk;
+            repaint();
+        }
     }
     
 private:
     bool isRight;
+    juce::Colour ink { BIGMONO::Colours::arrowDark };
     juce::Path chevron;
     float stroke = 0.f;
     
