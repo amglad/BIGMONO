@@ -70,6 +70,12 @@ public:
         stereoWord = fitHeight (stereoText, centre.translated (-size * 0.112f, size * 0.3f));
         monoWord = fitHeight (monoText, centre.translated (size * 0.122f, size * 0.3f));
         wordTube = juce::jmax (1.2f, size * 0.006f);
+        
+        needleShape.clear();
+        needleShape.startNewSubPath (0.f, needleLength * 0.18f);
+        needleShape.lineTo (0.f, -needleLength);
+        spriteScale = 0.f;
+        still.reset();
     }
     
     void paint (juce::Graphics& g, float presence, float mono, bool isOver, bool isDown) override {
@@ -105,11 +111,6 @@ public:
         lit.mono = (swingingToMono ? incoming : outgoing) * stutter (numTicks + 3);
         
         float needleAngle = -needleSweep + 2.f * needleSweep * swing;
-        auto tip = pivot.getPointOnCircumference (needleLength, needleAngle);
-        auto tail = pivot.getPointOnCircumference (needleLength * 0.18f, needleAngle + juce::MathConstants<float>::pi);
-        juce::Path needle;
-        needle.startNewSubPath (tail);
-        needle.lineTo (tip);
         
         juce::Graphics::ScopedSaveState state (g);
         if (isDown)
@@ -119,71 +120,76 @@ public:
         juce::Path boardPath;
         boardPath.addEllipse (boardBounds);
         
-        // the board and the unlit glass of every tube only change while the sign comes in or the
-        // needle moves, so they're drawn once and reused the rest of the time
-        backdrop.draw (g, area, GlowLayer::keyFor ({ board, swing }), [&] (juce::Graphics& bg) {
-            // dark backing board, a bit of purple in it, with a soft edge
-            juce::ColourGradient backing (backingCentre.withAlpha (board), centre, backingEdge.withAlpha (board),
-                                          centre.translated (radius, 0.f), true);
-            bg.setGradientFill (backing);
-            bg.fillEllipse (boardBounds);
+        float scale = juce::jmax (1.f, std::ceil (g.getInternalContext().getPhysicalPixelScaleFactor() * 4.f) / 4.f);
+        if (spriteScale != scale)
+            makeSprites (scale);
+        
+        auto turn = juce::AffineTransform::rotation (needleAngle).translated (pivot);
+        
+        // the whole sign, at a given brightness for the lit tubes
+        auto drawSign = [&] (juce::Graphics& sg, float glow) {
+            // the board and the unlit glass of the tubes that don't move, drawn once
+            backdrop.draw (sg, area, GlowLayer::keyFor ({ board }), [&] (juce::Graphics& bg) {
+                // dark backing board, a bit of purple in it, with a soft edge
+                juce::ColourGradient backing (backingCentre.withAlpha (board), centre, backingEdge.withAlpha (board),
+                                              centre.translated (radius, 0.f), true);
+                bg.setGradientFill (backing);
+                bg.fillEllipse (boardBounds);
+                
+                glass (bg, arcPath, pink, tube, board);
+                for (auto& t : ticks)
+                    glass (bg, t, ice, tube * 0.8f, board);
+                glass (bg, stereoWord, blue, wordTube, board);
+                glass (bg, monoWord, pink, wordTube, board);
+            });
             
-            auto glass = [&] (const juce::Path& p, juce::Colour c, float width) {
-                bg.setColour (c.interpolatedWith (juce::Colours::grey, 0.6f).withAlpha (0.18f * board));
-                bg.strokePath (p, juce::PathStrokeType (width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            juce::Graphics::ScopedSaveState clip (sg);
+            sg.reduceClipRegion (boardPath);
+            
+            // the arc and ticks: a wide soft bloom, a tighter halo, then the tubes sharp on top,
+            // only redrawn while they strike or the hover changes
+            auto drawDial = [&] (juce::Graphics& tg, bool forGlow) {
+                lightUp (tg, arcPath, pink, tube, lit.arc * hover, forGlow);
+                for (int i = 0; i < numTicks; ++i)
+                    lightUp (tg, ticks[(size_t) i], ice, tube * 0.8f, lit.ticks[(size_t) i] * hover, forGlow);
             };
-            glass (arcPath, pink, tube);
-            for (auto& t : ticks)
-                glass (t, ice, tube * 0.8f);
-            glass (needle, yellow, tube);
-            glass (stereoWord, blue, wordTube);
-            glass (monoWord, pink, wordTube);
-        });
-        
-        g.saveState();
-        g.reduceClipRegion (boardPath);
-        
-        // then whatever's lit. forGlow also lays a wide, soft stroke under each tube, so the blur
-        // has more light to spread
-        auto drawLit = [&] (juce::Graphics& tg, bool forGlow, float ink) {
-            auto lightUp = [&] (const juce::Path& p, juce::Colour c, float width, float amount) {
+            auto key = GlowLayer::keyFor ({ lit.arc, hover, lit.ticks[0], lit.ticks[1], lit.ticks[2], lit.ticks[3],
+                                            lit.ticks[4], lit.ticks[5], lit.ticks[6] });
+            bloom.draw (sg, area, size * 0.07f, [&] (juce::Graphics& tg) { drawDial (tg, true); }, false, key, 0.4f * glow);
+            halo.draw (sg, area, size * 0.018f, [&] (juce::Graphics& tg) { drawDial (tg, false); }, false, key, 0.75f * glow);
+            tubes.draw (sg, area, key, [&] (juce::Graphics& tg) { drawDial (tg, false); }, glow);
+            
+            // the words and the needle are each lit once, glow and all, into their own picture:
+            // the words just fade, and the needle's picture is turned to wherever it points
+            auto drawSprite = [&] (const Sprite& sprite, float amount, juce::AffineTransform placement) {
                 if (amount <= 0.f)
                     return;
-                auto rounded = [] (float w) { return juce::PathStrokeType (w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded); };
-                if (forGlow) {
-                    tg.setColour (c.withAlpha (0.55f * amount * ink));
-                    tg.strokePath (p, rounded (width * 2.6f));
-                }
-                tg.setColour (c.withAlpha (amount * ink));
-                tg.strokePath (p, rounded (width));
-                // brighter core down the middle of the tube, still clearly its own colour
-                tg.setColour (c.interpolatedWith (juce::Colours::white, 0.35f).withAlpha (amount * ink));
-                tg.strokePath (p, rounded (width * 0.5f));
+                sg.setOpacity (juce::jmin (1.f, amount * hover * glow));
+                sg.drawImageTransformed (sprite.image, juce::AffineTransform::scale (1.f / spriteScale)
+                                                           .translated (sprite.origin).followedBy (placement));
+                sg.setOpacity (1.f);
             };
-        
-            lightUp (arcPath, pink, tube, lit.arc);
-            for (int i = 0; i < numTicks; ++i)
-                lightUp (ticks[(size_t) i], ice, tube * 0.8f, lit.ticks[(size_t) i]);
-            lightUp (stereoWord, blue, wordTube * 1.6f, lit.stereo);
-            lightUp (monoWord, pink, wordTube * 1.6f, lit.mono);
-            lightUp (needle, yellow, tube, lit.needle);
-        
-            // pivot cap
-            if (lit.needle > 0.f) {
-                float r = size * 0.02f;
-                tg.setColour (yellow.interpolatedWith (juce::Colours::white, 0.3f).withAlpha (lit.needle * ink));
-                tg.fillEllipse (juce::Rectangle<float> (r * 2.f, r * 2.f).withCentre (pivot));
-            }
+            drawSprite (stereoSprite, lit.stereo, {});
+            drawSprite (monoSprite, lit.mono, {});
+            
+            // the needle's own unlit glass goes round with it
+            sg.setColour (yellow.interpolatedWith (juce::Colours::grey, 0.6f).withAlpha (0.18f * board));
+            sg.strokePath (needleShape, rounded (tube), turn);
+            drawSprite (needleSprite, lit.needle, turn);
         };
-        // a wide soft bloom, a tighter halo, then the tubes sharp on top. the glow layers are only
-        // redrawn when something about the tubes changes; the hum just dims them as they're drawn
-        auto key = GlowLayer::keyFor ({ lit.arc, lit.needle, lit.stereo, lit.mono, swing, hover,
-                                        lit.ticks[0], lit.ticks[1], lit.ticks[2], lit.ticks[3], lit.ticks[4], lit.ticks[5], lit.ticks[6] });
-        bloom.draw (g, area, size * 0.07f, [&] (juce::Graphics& tg) { drawLit (tg, true, hover); }, false, key, 0.4f * hum);
-        halo.draw (g, area, size * 0.018f, [&] (juce::Graphics& tg) { drawLit (tg, false, hover); }, false, key, 0.75f * hum);
-        tubes.draw (g, area, key, [&] (juce::Graphics& tg) { drawLit (tg, false, hover); }, hum);
         
-        g.restoreState();
+        // while nothing's switching, the whole sign is one stored picture (redrawn only when a tube
+        // strikes, stutters or the hover changes) and the hum just dims it. while the needle is
+        // moving it's drawn live, which only turns the needle's picture: nothing gets re-blurred
+        bool moving = mono > 0.f && mono < 1.f;
+        if (moving) {
+            drawSign (g, hum);
+        }
+        else {
+            auto key = GlowLayer::keyFor ({ board, hover, needleAngle, lit.arc, lit.needle, lit.stereo, lit.mono,
+                                            lit.ticks[0], lit.ticks[1], lit.ticks[2], lit.ticks[3], lit.ticks[4], lit.ticks[5], lit.ticks[6] });
+            still.draw (g, area, key, [&] (juce::Graphics& sg) { drawSign (sg, 1.f); }, hum);
+        }
         
         // the board's rim catches a little of the light
         g.setColour (pink.withAlpha (0.3f * lit.arc * board));
@@ -215,7 +221,85 @@ private:
     juce::Path arcPath, stereoText, monoText, stereoWord, monoWord;
     std::array<juce::Path, numTicks> ticks;
     GlowLayer bloom { 1 }, halo { 1 };
-    CachedLayer backdrop, tubes;   // the board and unlit glass, and the lit tubes drawn sharp
+    CachedLayer backdrop, tubes;   // the board and unlit glass, and the lit arc and ticks drawn sharp
+    
+    // a lit picture of one part of the sign (the words, the needle) with its bloom and halo baked
+    // in, drawn once and then only faded or turned
+    struct Sprite { juce::Image image; juce::Point<float> origin; };
+    Sprite stereoSprite, monoSprite, needleSprite;
+    CachedLayer still;   // the whole sign, while nothing is switching
+    float spriteScale = 0.f;
+    juce::Path needleShape;   // pointing straight up from the pivot, which is at 0, 0
+    
+    static juce::PathStrokeType rounded (float width) {
+        return juce::PathStrokeType (width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+    }
+    
+    // a tube's unlit glass
+    void glass (juce::Graphics& g, const juce::Path& p, juce::Colour c, float width, float board) const {
+        g.setColour (c.interpolatedWith (juce::Colours::grey, 0.6f).withAlpha (0.18f * board));
+        g.strokePath (p, rounded (width));
+    }
+    
+    // a tube lit up. forGlow also lays a wide, soft stroke under it, so the blur has more light to spread
+    void lightUp (juce::Graphics& g, const juce::Path& p, juce::Colour c, float width, float amount, bool forGlow) const {
+        if (amount <= 0.f)
+            return;
+        if (forGlow) {
+            g.setColour (c.withAlpha (0.55f * amount));
+            g.strokePath (p, rounded (width * 2.6f));
+        }
+        g.setColour (c.withAlpha (amount));
+        g.strokePath (p, rounded (width));
+        // brighter core down the middle of the tube, still clearly its own colour
+        g.setColour (c.interpolatedWith (juce::Colours::white, 0.35f).withAlpha (amount));
+        g.strokePath (p, rounded (width * 0.5f));
+    }
+    
+    // bloom (wide, 0.4), halo (tight, 0.75) and the sharp tube, the same mix the arc gets
+    template <typename DrawFn>
+    Sprite litSprite (juce::Rectangle<float> bounds, float scale, DrawFn&& draw) const {
+        auto b = bounds.expanded (size * 0.07f * 1.3f);   // enough for the wide blur to fade out
+        int w = juce::jmax (1, juce::roundToInt (b.getWidth() * scale)), h = juce::jmax (1, juce::roundToInt (b.getHeight() * scale));
+        auto layer = [&] (bool forGlow) {
+            juce::Image image (juce::Image::ARGB, w, h, true);
+            juce::Graphics lg (image);
+            lg.addTransform (juce::AffineTransform::translation (-b.getX(), -b.getY()).scaled (scale));
+            draw (lg, forGlow);
+            return image;
+        };
+        auto glowSource = layer (true);
+        auto sharp = layer (false);
+        melatonin::CachedBlur wide ((size_t) juce::jmax (1, juce::roundToInt (size * 0.07f * scale)));
+        melatonin::CachedBlur tight ((size_t) juce::jmax (1, juce::roundToInt (size * 0.018f * scale)));
+        
+        Sprite sprite { juce::Image (juce::Image::ARGB, w, h, true), b.getTopLeft() };
+        juce::Graphics sg (sprite.image);
+        sg.setOpacity (0.4f);
+        sg.drawImageAt (wide.render (glowSource), 0, 0);
+        sg.setOpacity (0.75f);
+        sg.drawImageAt (tight.render (sharp), 0, 0);
+        sg.setOpacity (1.f);
+        sg.drawImageAt (sharp, 0, 0);
+        return sprite;
+    }
+    
+    void makeSprites (float scale) {
+        spriteScale = scale;
+        stereoSprite = litSprite (stereoWord.getBounds(), scale, [&] (juce::Graphics& g, bool forGlow) {
+            lightUp (g, stereoWord, blue, wordTube * 1.6f, 1.f, forGlow);
+        });
+        monoSprite = litSprite (monoWord.getBounds(), scale, [&] (juce::Graphics& g, bool forGlow) {
+            lightUp (g, monoWord, pink, wordTube * 1.6f, 1.f, forGlow);
+        });
+        needleSprite = litSprite (needleShape.getBounds().expanded (size * 0.02f), scale, [&] (juce::Graphics& g, bool forGlow) {
+            lightUp (g, needleShape, yellow, tube, 1.f, forGlow);
+            float r = size * 0.02f;
+            g.setColour (yellow.interpolatedWith (juce::Colours::white, 0.3f));
+            g.fillEllipse (juce::Rectangle<float> (r * 2.f, r * 2.f).withCentre ({}));
+        });
+    }
+    
     
     // a tube striking: a few flickers, then on. 0 is off, 1 is fully lit
     static float strike (float t) {

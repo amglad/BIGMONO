@@ -197,9 +197,9 @@ private:
             return;
         
         // if a style is slow to draw (a huge window, a debug build) it gets fewer frames rather
-        // than eating the host's whole UI thread: painting takes at most about half of it
+        // than eating the host's whole UI thread: painting takes at most about 70% of it
         unsteppedSeconds += (float) vBlank.getFrameSeconds();
-        if (juce::Time::getMillisecondCounterHiRes() - lastPaintStart < lastPaintMs * 2.0)
+        if (juce::Time::getMillisecondCounterHiRes() - lastPaintStart < lastPaintMs * 1.4)
             return;
         
         float elapsed = juce::jmin (unsteppedSeconds, 0.1f);
@@ -236,7 +236,7 @@ private:
         
         repaint();
         
-        if (shownStyle == targetStyle && presence >= 1.f && mono == monoTarget && backgroundMix >= 1.f && ! style.isAmbient())
+        if (shownStyle == targetStyle && presence >= 1.f && mono == monoTarget && backgroundMix >= 1.f && ! style.isAmbient() && ! style.isBusy())
             animating = false;
     }
     

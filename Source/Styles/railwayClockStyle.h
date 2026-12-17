@@ -118,7 +118,7 @@ public:
     
 private:
     const juce::Colour red { 0xffd62218 };
-    static constexpr float sweepSeconds = 58.5f;   // once round, then a pause at 12
+    static constexpr float sweepSeconds = 59.f;   // once round, then a pause at 12
     
     float size = 0.f, caseRadius = 0.f, faceRadius = 0.f, labelHeight = 0.f;
     juce::Rectangle<float> area, labelClip;

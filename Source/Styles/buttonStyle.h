@@ -145,6 +145,10 @@ public:
     
     // how long this style takes to come in (presence 0 -> 1). leaving is always quick
     virtual float entranceSeconds() const { return 0.5f; }
+    
+    // a style that plays its own longer stereo/mono animation says it's still busy, so the
+    // button keeps stepping (advance and repaint) until it's done
+    virtual bool isBusy() const { return false; }
     virtual void advance (float /*seconds*/) {}
     
     // a style with a part you can grab and drag between stereo (0) and mono (1), like a switch.
