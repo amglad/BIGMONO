@@ -33,6 +33,24 @@ public:
     void parentHierarchyChanged() override;
 
 private:
+    // draws the window's corner resize grip in the arrows' colour, so it suits each style
+    struct LookAndFeel : juce::LookAndFeel_V4 {
+        juce::Colour cornerInk { BIGMONO::Colours::arrowDark };
+        
+        void drawCornerResizer (juce::Graphics& g, int w, int h, bool isMouseOver, bool isMouseDragging) override {
+            float size = (float) juce::jmin (w, h);
+            float line = juce::jmax (1.f, size * 0.09f);
+            g.setColour (cornerInk.withAlpha (isMouseDragging ? 0.9f : (isMouseOver ? 0.55f : 0.3f)));
+            
+            // three short diagonal strokes in the corner, the same rounded line as the arrows
+            for (float i = 1.f; i <= 3.f; i += 1.f) {
+                float inset = size * 0.24f * i;
+                g.drawLine ({ (float) w - inset, (float) h - size * 0.12f, (float) w - size * 0.12f, (float) h - inset }, line);
+            }
+        }
+    };
+    LookAndFeel lookAndFeel;
+    
     // This reference is provided as a quick way for your editor to
     // access the processor object that created it.
     BIGMONOAudioProcessor& audioProcessor;

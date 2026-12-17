@@ -29,6 +29,7 @@ BIGMONOAudioProcessorEditor::BIGMONOAudioProcessorEditor (BIGMONOAudioProcessor&
     monoButton.onBackgroundChanged = [this] {
         leftArrow.setBackground (monoButton.getBackground());
         rightArrow.setBackground (monoButton.getBackground());
+        lookAndFeel.cornerInk = ArrowButton::inkFor (monoButton.getBackground());
         repaint();
     };
     
@@ -36,8 +37,11 @@ BIGMONOAudioProcessorEditor::BIGMONOAudioProcessorEditor (BIGMONOAudioProcessor&
     setWantsKeyboardFocus (true);
     styleAttachment.sendInitialUpdate();
     
-    // host can resize, but always at the same aspect ratio
-    setResizable (true, false);
+    setLookAndFeel (&lookAndFeel);
+    
+    // resizable at a fixed aspect ratio. hosts that don't resize plugin windows themselves (Logic,
+    // for AUs) need JUCE's own corner grip, so that's turned on too
+    setResizable (true, true);
     setResizeLimits (235, 200, 1175, 1000);
     getConstrainer()->setFixedAspectRatio (470.0 / 400.0);
     setSize (470, 400);
@@ -45,6 +49,7 @@ BIGMONOAudioProcessorEditor::BIGMONOAudioProcessorEditor (BIGMONOAudioProcessor&
 
 BIGMONOAudioProcessorEditor::~BIGMONOAudioProcessorEditor()
 {
+    setLookAndFeel (nullptr);
 }
 
 void BIGMONOAudioProcessorEditor::stepStyle (int direction)

@@ -45,9 +45,13 @@ public:
     }
     
     // dark on a light window, light on a dark one
-    void setBackground (juce::Colour background) {
+    static juce::Colour inkFor (juce::Colour background) {
         float t = juce::jlimit (0.f, 1.f, (0.62f - background.getPerceivedBrightness()) / 0.2f);
-        auto newInk = BIGMONO::Colours::arrowDark.interpolatedWith (BIGMONO::Colours::arrowLight, t);
+        return BIGMONO::Colours::arrowDark.interpolatedWith (BIGMONO::Colours::arrowLight, t);
+    }
+    
+    void setBackground (juce::Colour background) {
+        auto newInk = inkFor (background);
         if (newInk != ink) {
             ink = newInk;
             repaint();
