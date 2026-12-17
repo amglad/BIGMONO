@@ -38,9 +38,9 @@ BIGMONOAudioProcessorEditor::BIGMONOAudioProcessorEditor (BIGMONOAudioProcessor&
     
     // host can resize, but always at the same aspect ratio
     setResizable (true, false);
-    setResizeLimits (240, 200, 1200, 1000);
-    getConstrainer()->setFixedAspectRatio (480.0 / 400.0);
-    setSize (480, 400);
+    setResizeLimits (235, 200, 1175, 1000);
+    getConstrainer()->setFixedAspectRatio (470.0 / 400.0);
+    setSize (470, 400);
 }
 
 BIGMONOAudioProcessorEditor::~BIGMONOAudioProcessorEditor()
@@ -80,10 +80,11 @@ void BIGMONOAudioProcessorEditor::resized()
     // This is generally where you'll want to lay out the positions of any
     // subcomponents in your editor..
     
-    // laid out at 480 x 400, scaled to the current window size
-    float scale = getWidth() / 480.f;
+    // laid out at 470 x 400 (a 37 wide arrow strip either side of a 396 wide button area),
+    // scaled to the current window size
+    float scale = getWidth() / 470.f;
     
-    leftArrow.setBounds ((juce::Rectangle<float> (0.f, 0.f, 40.f, 400.f) * scale).toNearestInt());
-    monoButton.setBounds ((juce::Rectangle<float> (40.f, 0.f, 400.f, 400.f) * scale).toNearestInt());
-    rightArrow.setBounds ((juce::Rectangle<float> (440.f, 0.f, 40.f, 400.f) * scale).toNearestInt());
+    leftArrow.setBounds ((juce::Rectangle<float> (0.f, 0.f, 37.f, 400.f) * scale).toNearestInt());
+    monoButton.setBounds ((juce::Rectangle<float> (37.f, 0.f, 396.f, 400.f) * scale).toNearestInt());
+    rightArrow.setBounds ((juce::Rectangle<float> (433.f, 0.f, 37.f, 400.f) * scale).toNearestInt());
 }

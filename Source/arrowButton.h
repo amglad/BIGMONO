@@ -23,7 +23,8 @@ public:
     
     void resized() override {
         auto bounds = getLocalBounds().toFloat();
-        float w = bounds.getWidth() * 0.18f, h = bounds.getWidth() * 0.4f;
+        // sized for a 37 wide strip: the chevron is 7.2 across and 16 tall
+        float w = bounds.getWidth() * (7.2f / 37.f), h = bounds.getWidth() * (16.f / 37.f);
         float x = bounds.getCentreX() + (isRight ? -w : w) * 0.5f, y = bounds.getCentreY();
         float tip = isRight ? x + w : x - w;
         
@@ -32,7 +33,7 @@ public:
         chevron.lineTo (tip, y);
         chevron.lineTo (x, y + h * 0.5f);
         
-        stroke = bounds.getWidth() * 0.06f;
+        stroke = bounds.getWidth() * (2.4f / 37.f);
     }
     
     void paintButton (juce::Graphics& g, bool isOver, bool isDown) override {
