@@ -26,8 +26,10 @@
         <FILE id="eAmSs7" name="eamesStyle.h" compile="0" resource="0" file="Source/Styles/eamesStyle.h"/>
         <FILE id="cLuSt8" name="clusterStyle.h" compile="0" resource="0" file="Source/Styles/clusterStyle.h"/>
         <FILE id="sPlTs9" name="splitStyle.h" compile="0" resource="0" file="Source/Styles/splitStyle.h"/>
+        <FILE id="rTmCs0" name="retroMacStyle.h" compile="0" resource="0" file="Source/Styles/retroMacStyle.h"/>
       </GROUP>
       <GROUP id="{BA4D87C3-CF79-3E42-AE3B-0412C966370C}" name="Assets">
+        <FILE id="W5MIBH" name="ChicagoFLF.ttf" compile="0" resource="1" file="Assets/ChicagoFLF.ttf"/>
         <FILE id="u8jzPd" name="Agave-Regular.ttf" compile="0" resource="1" file="Assets/Agave-Regular.ttf"/>
         <FILE id="e0IgxL" name="AlbertSans-Regular.ttf" compile="0" resource="1" file="Assets/AlbertSans-Regular.ttf"/>
         <FILE id="d6Gncf" name="Beef.ttf" compile="0" resource="1" file="Assets/Beef.ttf"/>

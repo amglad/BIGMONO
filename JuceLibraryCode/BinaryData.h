@@ -8,6 +8,9 @@
 
 namespace BinaryData
 {
+    extern const char*   ChicagoFLF_ttf;
+    const int            ChicagoFLF_ttfSize = 50472;
+
     extern const char*   AgaveRegular_ttf;
     const int            AgaveRegular_ttfSize = 277252;
 
@@ -42,7 +45,7 @@ namespace BinaryData
     const int            RobotoVariableFont_wdthwght_ttfSize = 487768;
 
     // Number of elements in the namedResourceList and originalFileNames arrays.
-    const int namedResourceListSize = 11;
+    const int namedResourceListSize = 12;
 
     // Points to the start of a list of resource names.
     extern const char* namedResourceList[];

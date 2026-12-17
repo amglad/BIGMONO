@@ -20,6 +20,7 @@
 #include "Styles/eamesStyle.h"
 #include "Styles/clusterStyle.h"
 #include "Styles/splitStyle.h"
+#include "Styles/retroMacStyle.h"
 
 /* ============================================================================== */
 // draws whichever style is chosen, and animates both switching styles and stereo/mono.
@@ -38,6 +39,7 @@ public:
         styles.push_back (std::make_unique<EamesStyle>());
         styles.push_back (std::make_unique<ClusterStyle>());
         styles.push_back (std::make_unique<SplitStyle>());
+        styles.push_back (std::make_unique<RetroMacStyle>());
     }
     
     ~MonoButton () {}

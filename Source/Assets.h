@@ -106,6 +106,13 @@ inline const juce::Font& commitMono()
     return font;
 }
 
+/*  ChicagoFLF: free recreation of the early Mac system font  */
+inline const juce::Font& chicago()
+{
+    static const juce::Font font { loadNamed ("ChicagoFLF.ttf") };
+    return font;
+}
+
 /*  JetBrains Mono (variable, default weight)  */
 inline const juce::Font& jetBrainsMono()
 {
