@@ -72,6 +72,9 @@ public:
         
         screenPath.clear();
         screenPath.addEllipse (circleBounds (centre, screenRadius));
+        beamSprite = {};
+        staticPhosphor.reset();
+        overlay.reset();
         
         // where the two contacts sit in stereo, and where they meet for mono, in the bottom half
         leftBlip = centre.translated (-screenRadius * 0.46f, screenRadius * 0.2f);
@@ -132,24 +135,33 @@ public:
         g.setGradientFill (band);
         g.fillRect (screen.withY (bandY - size * 0.08f).withHeight (size * 0.16f));
         
-        // everything in phosphor, drawn once sharp and once blurred underneath for the glow
-        glow.draw (g, area, size * 0.03f, [&] (juce::Graphics& lg) { drawPhosphor (lg, f); });
+        // the parts of the phosphor that sit still (rings, ticks, labels) are drawn with their glow
+        // once and reused until one of them changes; the flicker just dims the stored picture
+        auto staticKey = GlowLayer::keyFor ({ f.rings, f.ticks, f.blips, f.label, f.merge, f.ink });
+        staticPhosphor.draw (g, area, staticKey, [&] (juce::Graphics& lg) {
+            glow.draw (lg, area, size * 0.03f, [&] (juce::Graphics& gg) { drawStatic (gg, f); });
+        }, f.flicker);
         
-        // scan lines, dark edge and a soft reflection on the glass
-        g.setColour (juce::Colours::black.withAlpha (0.28f));
-        g.fillPath (scanLines);
+        drawBeam (g, f);
+        drawContacts (g, f);
         
-        juce::ColourGradient vignette (juce::Colours::transparentBlack, centre, juce::Colours::black.withAlpha (0.55f),
-                                       centre.translated (screenRadius, 0.f), true);
-        vignette.addColour (0.7, juce::Colours::transparentBlack);
-        g.setGradientFill (vignette);
-        g.fillEllipse (screen);
-        
-        auto glass = centre.translated (-screenRadius * 0.35f, -screenRadius * 0.45f);
-        juce::ColourGradient shine (juce::Colours::white.withAlpha (0.07f), glass, juce::Colours::white.withAlpha (0.f),
-                                    glass.translated (screenRadius * 0.6f, 0.f), true);
-        g.setGradientFill (shine);
-        g.fillEllipse (screen);
+        // scan lines, dark edge and a soft reflection on the glass, all drawn once
+        overlay.draw (g, area, 1, [&] (juce::Graphics& lg) {
+            lg.setColour (juce::Colours::black.withAlpha (0.28f));
+            lg.fillPath (scanLines);
+            
+            juce::ColourGradient vignette (juce::Colours::transparentBlack, centre, juce::Colours::black.withAlpha (0.55f),
+                                           centre.translated (screenRadius, 0.f), true);
+            vignette.addColour (0.7, juce::Colours::transparentBlack);
+            lg.setGradientFill (vignette);
+            lg.fillEllipse (screen);
+            
+            auto glass = centre.translated (-screenRadius * 0.35f, -screenRadius * 0.45f);
+            juce::ColourGradient shine (juce::Colours::white.withAlpha (0.07f), glass, juce::Colours::white.withAlpha (0.f),
+                                        glass.translated (screenRadius * 0.6f, 0.f), true);
+            lg.setGradientFill (shine);
+            lg.fillEllipse (screen);
+        });
         
         innerShadow.render (g, screenPath);
         
@@ -184,13 +196,16 @@ private:
     std::array<Speck, 14> clutter;
     
     GlowLayer glow { 2 };
+    CachedLayer staticPhosphor, overlay;
+    juce::Image beamSprite;
+    float beamSpriteScale = 0.f;
     melatonin::InnerShadow innerShadow { juce::Colours::black.withAlpha (0.8f), 18 };
     
     static juce::Rectangle<float> circleBounds (juce::Point<float> c, float r) { return juce::Rectangle<float> (r * 2.f, r * 2.f).withCentre (c); }
     
-    void drawPhosphor (juce::Graphics& g, const Frame& f) {
-        float ink = f.ink * f.flicker;
-        auto screen = circleBounds (centre, screenRadius);
+    // rings, crosshair, ticks, the L/R tags and the label: the phosphor that doesn't move
+    void drawStatic (juce::Graphics& g, const Frame& f) const {
+        float ink = f.ink;
         
         // range rings ripple out from the middle one after another
         for (int i = 1; i <= 3; ++i) {
@@ -206,54 +221,10 @@ private:
         g.setColour (phosphor.withAlpha (0.55f * f.ticks * ink));
         g.strokePath (tickPath, juce::PathStrokeType (thin));
         
-        // clutter: faint specks that come and go
-        float clutterIn = f.ticks * f.warm;
-        for (auto& speck : clutter) {
-            float a = juce::jmax (0.f, std::sin (time * speck.speed + speck.phase));
-            if (a <= 0.f)
-                continue;
-            auto p = centre.getPointOnCircumference (screenRadius * speck.distance, speck.angle);
-            g.setColour (phosphor.withAlpha (0.35f * a * a * clutterIn * ink));
-            g.fillEllipse (circleBounds (p, thin * 1.2f));
-        }
-        
-        // fading trail behind the beam, then the beam itself
-        if (f.beam > 0.f) {
-            const int slices = 36;
-            const float trail = juce::MathConstants<float>::pi * 0.45f;
-            for (int i = 0; i < slices; ++i) {
-                float t = 1.f - (float) i / (float) slices;
-                juce::Path slice;
-                slice.addPieSegment (screen, f.beamAngle - trail * (float) (i + 1) / (float) slices,
-                                     f.beamAngle - trail * (float) i / (float) slices, 0.f);
-                g.setColour (phosphor.withAlpha (0.2f * t * t * f.beam * f.flicker));
-                g.fillPath (slice);
-            }
-            
-            g.setColour (phosphor.brighter (0.3f).withAlpha (f.beam * ink));
-            g.drawLine ({ centre, centre.getPointOnCircumference (screenRadius, f.beamAngle) }, thick);
-        }
-        
-        // contacts slide together for mono and grow into one bigger return
+        // L and R tags beside the contacts, swapping for L+R once they've met
         if (f.blips > 0.f) {
             auto left = leftBlip + (monoBlip - leftBlip) * f.merge;
             auto right = rightBlip + (monoBlip - rightBlip) * f.merge;
-            float r = blipRadius * (1.f + 0.5f * f.merge * f.merge);
-            
-            // sonar ping: a ring spreads off each contact just after the beam passes it
-            for (auto p : { left, right }) {
-                float ping = sinceBeam (p, f.beamAngle) / (juce::MathConstants<float>::twoPi * 0.4f);
-                if (ping < 1.f) {
-                    g.setColour (phosphor.withAlpha (0.6f * (1.f - ping) * (1.f - ping) * f.blips * ink));
-                    g.drawEllipse (circleBounds (p, r * (1.5f + 7.f * easeOut (ping))), thin);
-                }
-            }
-            
-            float pulse = 0.85f + 0.15f * std::sin (time * 4.f);
-            drawBlip (g, left, r, f.blips * pulse * glowFromBeam (left, f.beamAngle) * ink);
-            drawBlip (g, right, r, f.blips * pulse * glowFromBeam (right, f.beamAngle) * ink);
-            
-            // L and R tags beside them, swapping for L+R once they've met
             g.setFont (smallFont);
             auto tag = [&] (const juce::String& text, juce::Point<float> at) {
                 g.drawText (text, juce::Rectangle<float> (size * 0.1f, size * 0.04f).withCentre (at.translated (0.f, -size * 0.045f)),
@@ -276,6 +247,100 @@ private:
             g.setColour (phosphor.withAlpha (on * f.merge * ink));
             g.drawText ("MONO", box, juce::Justification::centred, false);
         }
+    }
+    
+    // the beam and its fading trail, glow and all, are drawn once pointing straight up and then
+    // just turned into place each frame
+    void drawBeam (juce::Graphics& g, const Frame& f) {
+        if (f.beam <= 0.f)
+            return;
+        
+        float scale = juce::jmax (1.f, std::ceil (g.getInternalContext().getPhysicalPixelScaleFactor() * 4.f) / 4.f);
+        if (! beamSprite.isValid() || beamSpriteScale != scale)
+            makeBeamSprite (scale);
+        
+        auto place = juce::AffineTransform::scale (1.f / scale)
+                         .translated (-screenRadius, -screenRadius)
+                         .rotated (f.beamAngle)
+                         .translated (centre);
+        g.setOpacity (f.beam * f.flicker);
+        g.drawImageTransformed (beamSprite, place);
+        g.setOpacity (1.f);
+    }
+    
+    void makeBeamSprite (float scale) {
+        beamSpriteScale = scale;
+        int d = juce::jmax (1, juce::roundToInt (screenRadius * 2.f * scale));
+        juce::Image sharp (juce::Image::ARGB, d, d, true);
+        {
+            juce::Graphics sg (sharp);
+            sg.addTransform (juce::AffineTransform::scale (scale));
+            juce::Rectangle<float> disc (0.f, 0.f, screenRadius * 2.f, screenRadius * 2.f);
+            juce::Point<float> c = disc.getCentre();
+            
+            const int slices = 36;
+            const float trail = juce::MathConstants<float>::pi * 0.45f;
+            for (int i = 0; i < slices; ++i) {
+                float t = 1.f - (float) i / (float) slices;
+                juce::Path slice;
+                slice.addPieSegment (disc, -trail * (float) (i + 1) / (float) slices, -trail * (float) i / (float) slices, 0.f);
+                sg.setColour (phosphor.withAlpha (0.2f * t * t));
+                sg.fillPath (slice);
+            }
+            sg.setColour (phosphor.brighter (0.3f));
+            sg.drawLine ({ c, c.getPointOnCircumference (screenRadius, 0.f) }, thick);
+        }
+        
+        melatonin::CachedBlur blur ((size_t) juce::jmax (1, juce::roundToInt (size * 0.03f * scale)));
+        auto& blurred = blur.render (sharp);
+        beamSprite = juce::Image (juce::Image::ARGB, d, d, true);
+        juce::Graphics bg (beamSprite);
+        bg.drawImageAt (blurred, 0, 0);
+        bg.drawImageAt (blurred, 0, 0);
+        bg.drawImageAt (sharp, 0, 0);
+    }
+    
+    // what moves with the beam: clutter, the contacts and their pings. drawn live, with soft
+    // halos instead of a blur
+    void drawContacts (juce::Graphics& g, const Frame& f) const {
+        float ink = f.ink * f.flicker;
+        
+        // clutter: faint specks that come and go
+        float clutterIn = f.ticks * f.warm;
+        for (auto& speck : clutter) {
+            float a = juce::jmax (0.f, std::sin (time * speck.speed + speck.phase));
+            if (a <= 0.f)
+                continue;
+            auto p = centre.getPointOnCircumference (screenRadius * speck.distance, speck.angle);
+            g.setColour (phosphor.withAlpha (0.35f * a * a * clutterIn * ink));
+            g.fillEllipse (circleBounds (p, thin * 1.2f));
+        }
+        
+        if (f.blips <= 0.f)
+            return;
+        
+        // contacts slide together for mono and grow into one bigger return
+        auto left = leftBlip + (monoBlip - leftBlip) * f.merge;
+        auto right = rightBlip + (monoBlip - rightBlip) * f.merge;
+        float r = blipRadius * (1.f + 0.5f * f.merge * f.merge);
+        
+        // sonar ping: a ring spreads off each contact just after the beam passes it, with a wider
+        // faint ring under it standing in for the glow
+        for (auto p : { left, right }) {
+            float ping = sinceBeam (p, f.beamAngle) / (juce::MathConstants<float>::twoPi * 0.4f);
+            if (ping < 1.f) {
+                float alpha = 0.6f * (1.f - ping) * (1.f - ping) * f.blips * ink;
+                auto ring = circleBounds (p, r * (1.5f + 7.f * easeOut (ping)));
+                g.setColour (phosphor.withAlpha (alpha * 0.25f));
+                g.drawEllipse (ring, thin * 4.f);
+                g.setColour (phosphor.withAlpha (alpha));
+                g.drawEllipse (ring, thin);
+            }
+        }
+        
+        float pulse = 0.85f + 0.15f * std::sin (time * 4.f);
+        drawBlip (g, left, r, f.blips * pulse * glowFromBeam (left, f.beamAngle) * ink);
+        drawBlip (g, right, r, f.blips * pulse * glowFromBeam (right, f.beamAngle) * ink);
     }
     
     // contacts are brightest just after the beam passes over them, then fade like phosphor

@@ -105,6 +105,9 @@ public:
         
         makeTexture();
         makeDust();
+        housingLayer.reset();
+        dialLayer.reset();
+        glassLayer.reset();
         needleShadow = {};   // remade at the right size on the next paint
         hubShadow.setRadius (size * 0.01f).setOffset (0.f, size * 0.006f);
     }
@@ -149,17 +152,19 @@ public:
         float scale = (0.95f + 0.05f * housing) * (isDown ? 0.97f : 1.f);
         g.addTransform (juce::AffineTransform::scale (scale, scale, centre.x, centre.y));
         
-        // speckled plastic housing
-        juce::Path housingPath;
-        housingPath.addEllipse (circleBounds (centre, housingRadius));
-        {
-            juce::Graphics::ScopedSaveState clip (g);
-            g.reduceClipRegion (housingPath);
-            g.setOpacity (housing);
-            g.drawImage (texture, area);
-        }
-        g.setColour (juce::Colours::black.withAlpha (0.5f * housing));
-        g.drawEllipse (circleBounds (centre, housingRadius - size * 0.002f), juce::jmax (1.f, size * 0.004f));
+        // speckled plastic housing, drawn once (it only changes as it fades in)
+        housingLayer.draw (g, area, GlowLayer::keyFor ({ housing }), [&] (juce::Graphics& g) {
+            juce::Path housingPath;
+            housingPath.addEllipse (circleBounds (centre, housingRadius));
+            {
+                juce::Graphics::ScopedSaveState clip (g);
+                g.reduceClipRegion (housingPath);
+                g.setOpacity (housing);
+                g.drawImage (texture, area);
+            }
+            g.setColour (juce::Colours::black.withAlpha (0.5f * housing));
+            g.drawEllipse (circleBounds (centre, housingRadius - size * 0.002f), juce::jmax (1.f, size * 0.004f));
+        });
         
         // everything inside the housing fades up together, just behind it
         float dialIn = stage (presence, 0.04f, 0.12f);
@@ -169,57 +174,62 @@ public:
         if (fading)
             g.beginTransparencyLayer (dialIn);
         
-        // deep black cowl, worn a little lighter round the lip at the top
-        auto cowl = circleBounds (centre, cowlRadius);
-        juce::ColourGradient tube (juce::Colour (0xff050505), centre, juce::Colour (0xff1d1e20), centre.translated (cowlRadius, 0.f), true);
-        tube.addColour (dialRadius / cowlRadius, juce::Colour (0xff070707));
-        g.setGradientFill (tube);
-        g.fillEllipse (cowl);
-        juce::ColourGradient lip (juce::Colours::white.withAlpha (0.14f), centre.x - cowlRadius * 0.5f, cowl.getY(),
-                                  juce::Colours::white.withAlpha (0.f), centre.x, centre.y, false);
-        g.setGradientFill (lip);
-        g.drawEllipse (cowl.reduced (size * 0.004f), size * 0.008f);
+        // the cowl and the whole dial face with its markings: drawn once, and again only while the
+        // dial lights come up, the lamps check, or the hover changes
+        dialLayer.draw (g, area, GlowLayer::keyFor ({ lit, bulbCheck }), [&] (juce::Graphics& g) {
+            // deep black cowl, worn a little lighter round the lip at the top
+            auto cowl = circleBounds (centre, cowlRadius);
+            juce::ColourGradient tube (juce::Colour (0xff050505), centre, juce::Colour (0xff1d1e20), centre.translated (cowlRadius, 0.f), true);
+            tube.addColour (dialRadius / cowlRadius, juce::Colour (0xff070707));
+            g.setGradientFill (tube);
+            g.fillEllipse (cowl);
+            juce::ColourGradient lip (juce::Colours::white.withAlpha (0.14f), centre.x - cowlRadius * 0.5f, cowl.getY(),
+                                      juce::Colours::white.withAlpha (0.f), centre.x, centre.y, false);
+            g.setGradientFill (lip);
+            g.drawEllipse (cowl.reduced (size * 0.004f), size * 0.008f);
         
-        // charcoal dial, faded a little towards grey
-        juce::ColourGradient face (faceCentre, centre, faceEdge, centre.translated (dialRadius, 0.f), true);
-        g.setGradientFill (face);
-        g.fillEllipse (circleBounds (centre, dialRadius));
+            // charcoal dial, faded a little towards grey
+            juce::ColourGradient face (faceCentre, centre, faceEdge, centre.translated (dialRadius, 0.f), true);
+            g.setGradientFill (face);
+            g.fillEllipse (circleBounds (centre, dialRadius));
         
-        // fine crosshair lines through the middle
-        auto white = markings.withAlpha (lit);
-        g.setColour (markings.withAlpha (0.5f * lit));
-        float hair = juce::jmax (0.6f, size * 0.0015f);
-        g.drawLine (centre.x, centre.y - dialRadius * 0.62f, centre.x, centre.y + dialRadius * 0.62f, hair);
-        g.drawLine (centre.x - dialRadius * 0.55f, centre.y, centre.x + dialRadius * 0.6f, centre.y, hair);
+            // fine crosshair lines through the middle
+            auto white = markings.withAlpha (lit);
+            g.setColour (markings.withAlpha (0.5f * lit));
+            float hair = juce::jmax (0.6f, size * 0.0015f);
+            g.drawLine (centre.x, centre.y - dialRadius * 0.62f, centre.x, centre.y + dialRadius * 0.62f, hair);
+            g.drawLine (centre.x - dialRadius * 0.55f, centre.y, centre.x + dialRadius * 0.6f, centre.y, hair);
         
-        g.setColour (white);
-        g.fillPath (ticks);
-        g.setColour (orange.withAlpha (lit));
-        g.fillPath (redBlock);
-        g.setColour (red.withAlpha (lit));
-        g.fillPath (redEnd);
-        g.setColour (juce::Colours::black.withAlpha (0.8f * lit));
-        g.fillPath (hashes);
+            g.setColour (white);
+            g.fillPath (ticks);
+            g.setColour (orange.withAlpha (lit));
+            g.fillPath (redBlock);
+            g.setColour (red.withAlpha (lit));
+            g.fillPath (redEnd);
+            g.setColour (juce::Colours::black.withAlpha (0.8f * lit));
+            g.fillPath (hashes);
         
-        g.setFont (numeralFont);
-        g.setColour (white);
-        for (int i = 1; i <= 7; ++i) {
-            auto at = centre.getPointOnCircumference (dialRadius * 0.63f, angleFor ((float) i));
-            g.drawText (juce::String (i), juce::Rectangle<float> (size * 0.07f, size * 0.06f).withCentre (at), juce::Justification::centred, false);
-        }
+            g.setFont (numeralFont);
+            g.setColour (white);
+            for (int i = 1; i <= 7; ++i) {
+                auto at = centre.getPointOnCircumference (dialRadius * 0.63f, angleFor ((float) i));
+                g.drawText (juce::String (i), juce::Rectangle<float> (size * 0.07f, size * 0.06f).withCentre (at), juce::Justification::centred, false);
+            }
         
-        g.setFont (smallFont);
-        g.setColour (markings.withAlpha (0.85f * lit));
-        g.drawText ("1/min x 1000", juce::Rectangle<float> (size * 0.25f, size * 0.03f).withCentre (centre.translated (0.f, size * 0.075f)),
-                    juce::Justification::centred, false);
+            g.setFont (smallFont);
+            g.setColour (markings.withAlpha (0.85f * lit));
+            g.drawText ("1/min x 1000", juce::Rectangle<float> (size * 0.25f, size * 0.03f).withCentre (centre.translated (0.f, size * 0.075f)),
+                        juce::Justification::centred, false);
         
-        // sub-gauges, with the red warning dot and the orange reserve block
-        g.setColour (markings.withAlpha (0.85f * lit));
-        g.strokePath (subGauges, juce::PathStrokeType (juce::jmax (1.f, size * 0.004f)));
-        g.setColour (juce::Colour (0xff8a1a14).interpolatedWith (red, bulbCheck));
-        g.fillEllipse (circleBounds (tempDot, size * 0.007f));
-        g.setColour (orange.withAlpha (lit));
-        g.fillPath (fuelBlock);
+            // sub-gauges, with the red warning dot and the orange reserve block
+            g.setColour (markings.withAlpha (0.85f * lit));
+            g.strokePath (subGauges, juce::PathStrokeType (juce::jmax (1.f, size * 0.004f)));
+            g.setColour (juce::Colour (0xff8a1a14).interpolatedWith (red, bulbCheck));
+            g.fillEllipse (circleBounds (tempDot, size * 0.007f));
+            g.setColour (orange.withAlpha (lit));
+            g.fillPath (fuelBlock);
+        
+        });
         
         drawDrum (g, mono, drumIn, lit);
         drawLamps (g, mono, bulbCheck, lightsOn);
@@ -255,6 +265,7 @@ private:
     std::vector<Speck> dust;
     std::vector<juce::Line<float>> scuffs;
     GlowLayer lampGlow { 2 };
+    CachedLayer housingLayer, dialLayer, glassLayer;
     juce::Image needleShadow;
     float needleShadowScale = 0.f;
     melatonin::DropShadow hubShadow { juce::Colours::black.withAlpha (0.6f), 4 };
@@ -474,7 +485,11 @@ private:
     }
     
     // the glass: a soft glare across it, dust, a few fine scuffs
-    void drawGlass (juce::Graphics& g) const {
+    void drawGlass (juce::Graphics& outer) {
+        glassLayer.draw (outer, area, 1, [&] (juce::Graphics& g) { drawGlassOnce (g); });
+    }
+    
+    void drawGlassOnce (juce::Graphics& g) const {
         juce::Graphics::ScopedSaveState clip (g);
         juce::Path glass;
         glass.addEllipse (circleBounds (centre, dialRadius * 1.02f));

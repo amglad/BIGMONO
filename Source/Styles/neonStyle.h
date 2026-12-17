@@ -85,7 +85,6 @@ public:
         float board = stage (presence, 0.f, 0.2f);
         float hover = isOver ? 1.f : 0.94f;
         float hum = 0.97f + 0.02f * std::sin (time * 9.f) + 0.01f * std::sin (time * 23.f);
-        float ink = hover * hum;
         
         // how lit each tube is: each strikes in turn as the sign comes on
         Lit lit;
@@ -114,28 +113,33 @@ public:
         if (isDown)
             g.addTransform (juce::AffineTransform::scale (0.97f, 0.97f, centre.x, centre.y));
         
-        // dark backing board, a bit of purple in it, with a soft edge
         auto boardBounds = juce::Rectangle<float> (radius * 2.f, radius * 2.f).withCentre (centre);
-        juce::ColourGradient backing (backingCentre.withAlpha (board), centre, backingEdge.withAlpha (board),
-                                      centre.translated (radius, 0.f), true);
-        g.setGradientFill (backing);
-        g.fillEllipse (boardBounds);
         juce::Path boardPath;
         boardPath.addEllipse (boardBounds);
+        
+        // the board and the unlit glass of every tube only change while the sign comes in or the
+        // needle moves, so they're drawn once and reused the rest of the time
+        backdrop.draw (g, area, GlowLayer::keyFor ({ board, swing }), [&] (juce::Graphics& bg) {
+            // dark backing board, a bit of purple in it, with a soft edge
+            juce::ColourGradient backing (backingCentre.withAlpha (board), centre, backingEdge.withAlpha (board),
+                                          centre.translated (radius, 0.f), true);
+            bg.setGradientFill (backing);
+            bg.fillEllipse (boardBounds);
+            
+            auto glass = [&] (const juce::Path& p, juce::Colour c, float width) {
+                bg.setColour (c.interpolatedWith (juce::Colours::grey, 0.6f).withAlpha (0.18f * board));
+                bg.strokePath (p, juce::PathStrokeType (width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            };
+            glass (arcPath, pink, tube);
+            for (auto& t : ticks)
+                glass (t, ice, tube * 0.8f);
+            glass (needle, yellow, tube);
+            glass (stereoWord, blue, wordTube);
+            glass (monoWord, pink, wordTube);
+        });
+        
         g.saveState();
         g.reduceClipRegion (boardPath);
-        
-        // the glass of every tube, unlit
-        auto glass = [&] (const juce::Path& p, juce::Colour c, float width) {
-            g.setColour (c.interpolatedWith (juce::Colours::grey, 0.6f).withAlpha (0.18f * board));
-            g.strokePath (p, juce::PathStrokeType (width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        };
-        glass (arcPath, pink, tube);
-        for (auto& t : ticks)
-            glass (t, ice, tube * 0.8f);
-        glass (needle, yellow, tube);
-        glass (stereoWord, blue, wordTube);
-        glass (monoWord, pink, wordTube);
         
         // then whatever's lit. forGlow also lays a wide, soft stroke under each tube, so the blur
         // has more light to spread
@@ -175,7 +179,7 @@ public:
                                         lit.ticks[0], lit.ticks[1], lit.ticks[2], lit.ticks[3], lit.ticks[4], lit.ticks[5], lit.ticks[6] });
         bloom.draw (g, area, size * 0.07f, [&] (juce::Graphics& tg) { drawLit (tg, true, hover); }, false, key, 0.4f * hum);
         halo.draw (g, area, size * 0.018f, [&] (juce::Graphics& tg) { drawLit (tg, false, hover); }, false, key, 0.75f * hum);
-        drawLit (g, false, ink);
+        tubes.draw (g, area, key, [&] (juce::Graphics& tg) { drawLit (tg, false, hover); }, hum);
         
         g.restoreState();
         
@@ -209,6 +213,7 @@ private:
     juce::Path arcPath, stereoText, monoText, stereoWord, monoWord;
     std::array<juce::Path, numTicks> ticks;
     GlowLayer bloom { 1 }, halo { 1 };
+    CachedLayer backdrop, tubes;   // the board and unlit glass, and the lit tubes drawn sharp
     
     // a tube striking: a few flickers, then on. 0 is off, 1 is fully lit
     static float strike (float t) {

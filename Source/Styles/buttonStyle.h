@@ -83,6 +83,49 @@ private:
 };
 
 /* ============================================================================== */
+// a picture of part of a style, drawn once and reused. for anything that doesn't change from
+// frame to frame (a dial face, a glass overlay, static glowing parts): draw() only calls drawFn
+// again when the key, the area or the screen scale changes, otherwise it just draws the stored
+// image, at the given opacity
+class CachedLayer {
+public:
+    template <typename DrawFn>
+    void draw (juce::Graphics& g, juce::Rectangle<float> area, juce::int64 key, DrawFn&& drawFn, float opacity = 1.f) {
+        // whole and quarter steps, so a small animated scale (like a press) doesn't redraw every frame
+        float scale = juce::jmax (1.f, std::ceil (g.getInternalContext().getPhysicalPixelScaleFactor() * 4.f) / 4.f);
+        int w = juce::roundToInt (area.getWidth() * scale), h = juce::roundToInt (area.getHeight() * scale);
+        if (w <= 0 || h <= 0)
+            return;
+        
+        if (! image.isValid() || image.getWidth() != w || image.getHeight() != h || key != lastKey || area != lastArea || scale != lastScale) {
+            if (image.isValid() && image.getWidth() == w && image.getHeight() == h)
+                image.clear (image.getBounds());
+            else
+                image = juce::Image (juce::Image::ARGB, w, h, true);
+            
+            juce::Graphics lg (image);
+            lg.addTransform (juce::AffineTransform::translation (-area.getX(), -area.getY()).scaled (scale));
+            drawFn (lg);
+            lastKey = key;
+            lastArea = area;
+            lastScale = scale;
+        }
+        
+        g.setOpacity (opacity);
+        g.drawImageTransformed (image, juce::AffineTransform::scale (1.f / scale).translated (area.getX(), area.getY()));
+        g.setOpacity (1.f);
+    }
+    
+    void reset() { image = {}; }
+    
+private:
+    juce::Image image;
+    juce::int64 lastKey = 0;
+    juce::Rectangle<float> lastArea;
+    float lastScale = 0.f;
+};
+
+/* ============================================================================== */
 // one look for the mono button. a style can draw itself at any point of its own
 // entrance (presence 0 -> 1, played backwards when it leaves) and of the
 // stereo/mono change (mono 0 -> 1), so each one animates in and out its own way

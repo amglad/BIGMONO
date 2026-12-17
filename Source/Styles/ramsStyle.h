@@ -35,6 +35,8 @@ public:
     }
     
     void resized (juce::Rectangle<float> bounds) override {
+        area = bounds;
+        faceLayer.reset();
         size = bounds.getWidth();
         centre = bounds.getCentre();
         faceRadius = size * 0.4f;
@@ -83,26 +85,31 @@ public:
         float scale = (0.88f + 0.12f * face) * (isDown ? 0.98f : 1.f);
         g.addTransform (juce::AffineTransform::scale (scale, scale, centre.x, centre.y));
         
-        // face with a soft shadow under it and a fine rim
-        auto faceBounds = circleBounds (centre, faceRadius);
-        juce::Path facePath;
-        facePath.addEllipse (faceBounds);
-        faceShadow.setOpacity (0.55f * face);
-        faceShadow.render (g, facePath);
-        g.setColour ((isOver ? faceHover : faceColour).withAlpha (face));
-        g.fillPath (facePath);
-        g.setColour (rim.withAlpha (face));
-        g.drawEllipse (faceBounds.reduced (size * 0.002f), juce::jmax (1.f, size * 0.004f));
+        // the face, its shadow and the grille only change while it comes in or on hover, so
+        // they're drawn once and reused while the knob moves
+        faceLayer.draw (g, area, GlowLayer::keyFor ({ face, grilleIn, isOver ? 1.f : 0.f }), [&] (juce::Graphics& g) {
+            // face with a soft shadow under it and a fine rim
+            auto faceBounds = circleBounds (centre, faceRadius);
+            juce::Path facePath;
+            facePath.addEllipse (faceBounds);
+            faceShadow.setOpacity (0.55f * face);
+            faceShadow.render (g, facePath);
+            g.setColour ((isOver ? faceHover : faceColour).withAlpha (face));
+            g.fillPath (facePath);
+            g.setColour (rim.withAlpha (face));
+            g.drawEllipse (faceBounds.reduced (size * 0.002f), juce::jmax (1.f, size * 0.004f));
         
-        // grille fills in from the top, a row at a time
-        int rows = (int) grilleRows.size();
-        for (int i = 0; i < rows; ++i) {
-            float row = stage (grilleIn, (float) i / (float) rows * 0.7f, (float) i / (float) rows * 0.7f + 0.3f);
-            if (row <= 0.f)
-                continue;
-            g.setColour (hole.withAlpha (row));
-            g.fillPath (grilleRows[(size_t) i]);
-        }
+            // grille fills in from the top, a row at a time
+            int rows = (int) grilleRows.size();
+            for (int i = 0; i < rows; ++i) {
+                float row = stage (grilleIn, (float) i / (float) rows * 0.7f, (float) i / (float) rows * 0.7f + 0.3f);
+                if (row <= 0.f)
+                    continue;
+                g.setColour (hole.withAlpha (row));
+                g.fillPath (grilleRows[(size_t) i]);
+            }
+        
+        });
         
         // switch slot opens out sideways from the middle
         if (slotIn > 0.f) {
@@ -157,9 +164,10 @@ private:
     
     float size = 0.f, faceRadius = 0.f, knobRadius = 0.f, knobLeft = 0.f, knobRight = 0.f, labelY = 0.f;
     juce::Point<float> centre;
-    juce::Rectangle<float> slot;
+    juce::Rectangle<float> area, slot;
     std::vector<juce::Path> grilleRows;
     juce::Font labelFont { juce::FontOptions() };
+    CachedLayer faceLayer;
     melatonin::DropShadow faceShadow { juce::Colours::black.withAlpha (0.16f), 16 };
     melatonin::DropShadow knobShadow { juce::Colours::black.withAlpha (0.16f), 5 };
     
