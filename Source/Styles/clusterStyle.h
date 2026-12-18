@@ -16,15 +16,17 @@
 /* ============================================================================== */
 // cluster: after the late-70s Golf GTI's tachometer, and looking its age. speckled grey plastic
 // housing, a deep black cowl, and a charcoal dial with slightly yellowed markings 0 to 7, fine
-// crosshair lines, an orange redline block with hash marks, a long white needle on a chrome hub,
-// and the two little sub-gauge arcs at the bottom. the glass has dust on it and catches a glare.
+// crosshair lines, a plain orange redline block feathered with fine dark lines, a long white needle on a chrome hub,
+// and the two little temperature and fuel gauges sunk into recessed pockets at the bottom of the
+// face (their needles hide under the face plate). the glass has dust on it and catches a glare.
 // in the middle, an odometer-style drum reads STEREO or MONO, and below it both green indicator
-// arrows light for stereo (L and R), the blue lamp for mono.
+// arrows light for stereo (L and R), the blue lamp for mono. the drum's window is there from
+// the start; its word and the lamps only come on once the engine has caught.
 // stereo idles at about 900 rpm and mono revs it up into the red, bouncing gently off the
 // limiter. the needle has some weight to it (a damped spring), so it eases and settles rather
 // than snapping, and at idle it only drifts a little. comes in at the pace of a real start:
-// key on, the dial lights and every lamp comes on for the bulb check, the starter cranks, the
-// engine catches with a flare of revs, then settles down to idle
+// key on and the dial lights, the starter cranks (every lamp flickers as it drags the battery
+// down), the engine catches with a flare of revs, then settles down to idle
 class ClusterStyle : public ButtonStyle {
 public:
     ClusterStyle() {}
@@ -42,6 +44,10 @@ public:
         for (int i = 0; i < steps; ++i) {
             needleVelocity += (w * w * (targetRpm - needleRpm) - 2.f * damping * w * needleVelocity) * dt;
             needleRpm += needleVelocity * dt;
+            if (needleRpm < 0.f) {          // it rests on a stop pin at 0, it can't swing below it
+                needleRpm = 0.f;
+                needleVelocity = juce::jmax (0.f, needleVelocity);
+            }
         }
     }
     
@@ -55,44 +61,106 @@ public:
         cowlRadius = size * 0.405f;
         dialRadius = size * 0.335f;
         
-        // ticks every 500 rpm, the thousands longer and heavier
+        // ticks every 500 rpm from 1000 to 7000, all the same length, the thousands twice as heavy,
+        // plus a thin one at 0 where the needle rests. 6500 and 7000 run right across the redline block
+        const float tickIn = dialRadius * 0.76f, tickOut = dialRadius * 0.95f;
         ticks.clear();
-        for (int i = 0; i <= 14; ++i) {
-            float rpm = (float) i * 0.5f;
-            if (rpm > redLine)
-                break;
+        ticks.addLineSegment ({ centre.getPointOnCircumference (tickIn, angleFor (0.f)), centre.getPointOnCircumference (tickOut, angleFor (0.f)) },
+                              size * 0.003f);
+        for (int i = 2; i <= 14; ++i) {
             bool major = i % 2 == 0;
-            float angle = angleFor (rpm);
-            ticks.addLineSegment ({ centre.getPointOnCircumference (dialRadius * (major ? 0.76f : 0.82f), angle),
-                                    centre.getPointOnCircumference (dialRadius * 0.95f, angle) },
+            float angle = angleFor ((float) i * 0.5f);
+            ticks.addLineSegment ({ centre.getPointOnCircumference (tickIn, angle), centre.getPointOnCircumference (tickOut, angle) },
                                   major ? size * 0.009f : size * 0.0045f);
         }
         
-        // redline: an orange block with fine black hash marks, running into red past 7
+        // redline: one plain orange block from 6250 to 7000, the full depth of the ticks, split into
+        // forks by five fine cut-outs that run along the scale from 6250 to 6750
         redBlock.clear();
-        redBlock.addPieSegment (circleBounds (centre, dialRadius * 0.95f), angleFor (redLine), angleFor (7.f), 0.84f);
-        redEnd.clear();
-        redEnd.addPieSegment (circleBounds (centre, dialRadius * 0.95f), angleFor (7.f), angleFor (7.25f), 0.84f);
+        redBlock.addPieSegment (circleBounds (centre, tickOut), angleFor (redLine), angleFor (7.f), tickIn / tickOut);
+        juce::Path hashLines;
+        // five cuts spaced so the six forks between them come out exactly the same width
+        const float cut = dialRadius * 0.009f, fork = (tickOut - tickIn - 5.f * cut) / 6.f;
+        for (int k = 1; k <= 5; ++k) {
+            float r = tickIn + (float) k * fork + ((float) k - 0.5f) * cut;
+            juce::Path line;
+            line.addCentredArc (centre.x, centre.y, r, r, 0.f, angleFor (redLine), angleFor (6.75f), true);
+            hashLines.addPath (line);
+        }
         hashes.clear();
-        for (float rpm = redLine + 0.1f; rpm < 7.f; rpm += 0.1f)
-            hashes.addLineSegment ({ centre.getPointOnCircumference (dialRadius * 0.85f, angleFor (rpm)),
-                                     centre.getPointOnCircumference (dialRadius * 0.92f, angleFor (rpm)) }, size * 0.0018f);
+        juce::PathStrokeType (cut).createStrokedPath (hashes, hashLines);
         
-        // the two little sub-gauge arcs at the bottom (temperature and fuel on the real one)
-        subGauges.clear();
-        float subR = dialRadius * 0.8f;
-        auto subArc = [&] (float from, float to) {
-            subGauges.addCentredArc (centre.x, centre.y, subR, subR, 0.f, from, to, true);
-            for (auto a : { from, to }) {
-                subGauges.startNewSubPath (centre.getPointOnCircumference (subR, a));
-                subGauges.lineTo (centre.getPointOnCircumference (subR * 0.9f, a));
+        // the lines are cut right out of the block (even-odd fill makes them holes), so the dial
+        // shows through between the orange forks
+        redBlock.addPath (hashes);
+        redBlock.setUsingNonZeroWinding (false);
+        
+        // the two recessed pockets at the bottom of the face, temperature on the left and fuel on
+        // the right: a band cut out of the face plate from its edge in to about 70% of the way.
+        // built from short lines so the corners can be rounded off like the moulding
+        auto pocket = [&] (float from, float to) {
+            float inner = dialRadius * 0.7f, outer = dialRadius * 1.05f;
+            juce::Path p;
+            const int segments = 40;
+            for (int i = 0; i <= segments; ++i) {
+                auto at = centre.getPointOnCircumference (outer, from + (to - from) * (float) i / (float) segments);
+                if (i == 0)
+                    p.startNewSubPath (at);
+                else
+                    p.lineTo (at);
             }
+            for (int i = segments; i >= 0; --i)
+                p.lineTo (centre.getPointOnCircumference (inner, from + (to - from) * (float) i / (float) segments));
+            p.closeSubPath();
+            return p.createPathWithRoundedCorners (size * 0.014f);
         };
-        subArc (degrees (205.f), degrees (240.f));
-        subArc (degrees (120.f), degrees (155.f));
-        tempDot = centre.getPointOnCircumference (subR * 0.86f, degrees (212.f));
-        fuelBlock.clear();
-        fuelBlock.addPieSegment (circleBounds (centre, subR), degrees (147.f), degrees (155.f), 0.9f);
+        leftPocket = pocket (degrees (203.f), degrees (249.f));   // stops short of the 0 tick
+        rightPocket = pocket (degrees (108.f), degrees (157.f));
+        
+        // the scales printed on the pocket floors, measured off the real dial. both run the same 38
+        // degrees end to end (temperature 207-245, fuel 113-151), centred in their pockets. temperature: a thin
+        // arc with a heavy bar at the cold end and a little box at the hot end, half of it filled
+        // solid. fuel: a thin arc with two heavy bars at the full end, a thin tick three quarters of
+        // the way down, and a two-tone orange reserve block sitting over the end of the arc
+        const float stroke = juce::jmax (1.f, size * 0.004f), heavy = dialRadius * 0.03f;
+        auto bar = [&] (juce::Path& p, float angle, float outer, float length, float thickness) {
+            p.addLineSegment ({ centre.getPointOnCircumference (outer, degrees (angle)),
+                                centre.getPointOnCircumference (outer - dialRadius * length, degrees (angle)) }, thickness);
+        };
+        auto band = [&] (float from, float to, float inner, float outer) {
+            juce::Path p;
+            p.addPieSegment (circleBounds (centre, outer), degrees (from), degrees (to), inner / outer);
+            return p;
+        };
+        subGauges.clear();
+        subMarks.clear();
+        
+        float tempR = dialRadius * 0.91f, boxIn = dialRadius * 0.8f;          // centred in the pocket
+        subGauges.addCentredArc (centre.x, centre.y, tempR, tempR, 0.f, degrees (218.f), degrees (245.f), true);
+        bar (subMarks, 245.f, tempR + stroke * 0.5f, 0.11f, heavy);
+        subGauges.addPath (band (207.f, 218.f, boxIn, tempR));                 // the box, outlined
+        subMarks.addPath (band (207.f, 212.5f, boxIn, tempR + stroke * 0.5f)); // and its hot half solid
+        
+        float fuelR = dialRadius * 0.91f;
+        subGauges.addCentredArc (centre.x, centre.y, fuelR, fuelR, 0.f, degrees (113.f), degrees (149.f), true);
+        bar (subMarks, 113.f, fuelR + stroke * 0.5f, 0.11f, heavy);
+        bar (subMarks, 125.f, fuelR + stroke * 0.5f, 0.09f, heavy * 0.85f);
+        subGauges.startNewSubPath (centre.getPointOnCircumference (fuelR, degrees (137.f)));                 // the thin one, stroked with the arcs
+        subGauges.lineTo (centre.getPointOnCircumference (fuelR - dialRadius * 0.07f, degrees (137.f)));
+        // the reserve block: deeper orange on its bottom (empty) end, lighter above it
+        float blockIn = dialRadius * 0.8f, blockOut = fuelR + stroke * 0.5f;      // flush with the arc's outside
+        fuelBlockLight = band (141.f, 146.2f, blockIn, blockOut);
+        fuelBlockDark = band (146.f, 151.f, blockIn, blockOut);
+        
+        // the thin lines are turned into outlines once, then filled in the same solid colour as the
+        // bars (separately, so overlapping pieces can't cancel each other out where they meet)
+        juce::Path lines;
+        juce::PathStrokeType (stroke, juce::PathStrokeType::mitered, juce::PathStrokeType::butt).createStrokedPath (lines, subGauges);
+        subGauges = lines;
+        
+        // the red warning lamp sits in the temperature pocket, just inside the scale
+        tempDot = centre.getPointOnCircumference (dialRadius * 0.82f, degrees (233.f));
+        pocketShadow.setRadius (size * 0.014f).setOffset (0.f, size * 0.006f);
         
         numeralFont = BIGMONO::Fonts::roboto().withHeight (size * 0.048f);
         smallFont = BIGMONO::Fonts::roboto().withHeight (size * 0.022f);
@@ -121,10 +189,11 @@ public:
         // a real start, over the 3.2s entrance: key on and bulb check, crank, catch, settle
         float housing = easeOut (stage (presence, 0.f, 0.1f));
         float lightsOn = stage (presence, 0.06f, 0.14f);
-        float bulbCheck = presence < 0.4f ? stage (presence, 0.08f, 0.1f) : 1.f - stage (presence, 0.4f, 0.48f);
         float cranking = presence > 0.32f && presence < 0.5f ? 1.f : 0.f;
         float caught = stage (presence, 0.5f, 1.f);
         float drumIn = stage (presence, 0.55f, 0.75f);
+        float lampsOn = stage (presence, 0.52f, 0.6f);                         // indicators wake once it's running
+        float crankFlicker = cranking > 0.f ? flicker (0.f) : 0.f;
         float lit = lightsOn * (isOver ? 1.f : 0.92f);
         
         // where the needle is heading: idle for stereo, the red for mono, with a slow drift at idle
@@ -143,12 +212,13 @@ public:
         else
             targetRpm = running + 1.1f * std::exp (-caught * 6.f);                // catches with a flare, then settles
         
-        // jump straight to the right place if we're drawn without having been stepped (opening the editor)
-        if (presence >= 1.f && ! hasStepped) {
+        // jump straight to the right place if we're drawn without having been stepped (opening the
+        // editor), and with the key on but the engine off, sit dead still on the stop pin
+        if ((presence >= 1.f && ! hasStepped) || presence < 0.32f) {
             needleRpm = targetRpm;
             needleVelocity = 0.f;
         }
-        float rpm = juce::jlimit (-0.1f, 7.3f, needleRpm);
+        float rpm = juce::jlimit (0.f, 7.3f, needleRpm);
         
         juce::Graphics::ScopedSaveState state (g);
         float scale = (0.95f + 0.05f * housing) * (isDown ? 0.97f : 1.f);
@@ -183,7 +253,7 @@ public:
         
         // the cowl and the whole dial face with its markings: drawn once, and again only while the
         // dial lights come up, the lamps check, or the hover changes
-        dialLayer.draw (g, area, GlowLayer::keyFor ({ lit, bulbCheck }), [&] (juce::Graphics& g) {
+        dialLayer.draw (g, area, GlowLayer::keyFor ({ lit }), [&] (juce::Graphics& g) {
             // deep black cowl, worn a little lighter round the lip at the top
             auto cowl = circleBounds (centre, cowlRadius);
             juce::ColourGradient tube (juce::Colour (0xff050505), centre, juce::Colour (0xff1d1e20), centre.translated (cowlRadius, 0.f), true);
@@ -200,6 +270,22 @@ public:
             g.setGradientFill (face);
             g.fillEllipse (circleBounds (centre, dialRadius));
         
+            // the recessed pockets: a darker floor in shadow under the face plate's edge, and a
+            // faint light catching that edge
+            {
+                juce::Graphics::ScopedSaveState clip (g);
+                juce::Path facePath;
+                facePath.addEllipse (circleBounds (centre, dialRadius));
+                g.reduceClipRegion (facePath);
+                for (auto* pocket : { &leftPocket, &rightPocket }) {
+                    g.setColour (pocketFloor);
+                    g.fillPath (*pocket);
+                    pocketShadow.render (g, *pocket);
+                    g.setColour (juce::Colours::white.withAlpha (0.07f));
+                    g.strokePath (*pocket, juce::PathStrokeType (juce::jmax (0.75f, size * 0.002f)));
+                }
+            }
+        
             // fine crosshair lines through the middle
             auto white = markings.withAlpha (lit);
             g.setColour (markings.withAlpha (0.5f * lit));
@@ -207,14 +293,10 @@ public:
             g.drawLine (centre.x, centre.y - dialRadius * 0.62f, centre.x, centre.y + dialRadius * 0.62f, hair);
             g.drawLine (centre.x - dialRadius * 0.55f, centre.y, centre.x + dialRadius * 0.6f, centre.y, hair);
         
-            g.setColour (white);
-            g.fillPath (ticks);
             g.setColour (orange.withAlpha (lit));
             g.fillPath (redBlock);
-            g.setColour (red.withAlpha (lit));
-            g.fillPath (redEnd);
-            g.setColour (juce::Colours::black.withAlpha (0.8f * lit));
-            g.fillPath (hashes);
+            g.setColour (white);
+            g.fillPath (ticks);
         
             g.setFont (numeralFont);
             g.setColour (white);
@@ -228,18 +310,23 @@ public:
             g.drawText ("1/min x 1000", juce::Rectangle<float> (size * 0.25f, size * 0.03f).withCentre (centre.translated (0.f, size * 0.075f)),
                         juce::Justification::centred, false);
         
-            // sub-gauges, with the red warning dot and the orange reserve block
-            g.setColour (markings.withAlpha (0.85f * lit));
-            g.strokePath (subGauges, juce::PathStrokeType (juce::jmax (1.f, size * 0.004f)));
-            g.setColour (juce::Colour (0xff8a1a14).interpolatedWith (red, bulbCheck));
-            g.fillEllipse (circleBounds (tempDot, size * 0.007f));
-            g.setColour (orange.withAlpha (lit));
-            g.fillPath (fuelBlock);
+            // sub-gauges and the orange reserve block (the red warning dot is drawn on top, as it flickers)
+            // all solid colours (mixed against the pocket floor rather than see-through), so the
+            // marks are one even colour and the orange block properly hides the arc under it
+            g.setColour (pocketFloor.interpolatedWith (markings, lit));
+            g.fillPath (subGauges);
+            g.fillPath (subMarks);
+            g.setColour (pocketFloor.interpolatedWith (juce::Colour (0xfff7a04a), lit));
+            g.fillPath (fuelBlockLight);
+            g.setColour (pocketFloor.interpolatedWith (juce::Colour (0xffe8741e), lit));
+            g.fillPath (fuelBlockDark);
         
         });
         
         drawDrum (g, mono, drumIn, lit);
-        drawLamps (g, mono, bulbCheck, lightsOn);
+        g.setColour (juce::Colour (0xff8a1a14).interpolatedWith (red, crankFlicker));
+        g.fillEllipse (circleBounds (tempDot, size * 0.009f));
+        drawLamps (g, mono, lampsOn, cranking > 0.f);
         drawNeedle (g, rpm, lit);
         drawGlass (g);
         
@@ -251,13 +338,14 @@ private:
     const juce::Colour faceCentre { 0xff232426 };
     const juce::Colour faceEdge { 0xff141516 };
     const juce::Colour markings { 0xffe9e3d2 };     // a bit yellowed
+    const juce::Colour pocketFloor { 0xff0b0b0c };
     const juce::Colour orange { 0xfff39a1c };
     const juce::Colour red { 0xffd23a26 };
     const juce::Colour needleWhite { 0xffe4e1d8 };
     const juce::Colour green { 0xff52e86e };
     const juce::Colour blue { 0xff4f84ff };
     
-    static constexpr float redLine = 6.5f, idleRpm = 0.9f, monoRpm = 6.95f;
+    static constexpr float redLine = 6.25f, idleRpm = 0.9f, monoRpm = 6.95f;
     
     struct Speck { juce::Point<float> at; float radius, alpha; };
     
@@ -266,7 +354,7 @@ private:
     bool hasStepped = false;
     juce::Rectangle<float> area, drum;
     juce::Point<float> centre, leftLamp, monoLamp, rightLamp, tempDot;
-    juce::Path ticks, redBlock, redEnd, hashes, subGauges, fuelBlock;
+    juce::Path ticks, redBlock, hashes, subGauges, subMarks, fuelBlockLight, fuelBlockDark, leftPocket, rightPocket;
     juce::Font numeralFont { juce::FontOptions() }, smallFont { juce::FontOptions() }, drumFont { juce::FontOptions() };
     juce::Image texture;
     std::vector<Speck> dust;
@@ -277,13 +365,26 @@ private:
     juce::Image needleShadow;
     float needleShadowScale = 0.f;
     melatonin::DropShadow hubShadow { juce::Colours::black.withAlpha (0.6f), 4 };
+    melatonin::InnerShadow pocketShadow { juce::Colours::black.withAlpha (0.85f), 5 };
     
     static juce::Rectangle<float> circleBounds (juce::Point<float> c, float r) { return juce::Rectangle<float> (r * 2.f, r * 2.f).withCentre (c); }
     static float degrees (float d) { return juce::degreesToRadians (d); }
     static float smooth (float t) { return t * t * (3.f - 2.f * t); }
     
-    // 0 rpm just below nine o'clock round to 7000 at about half past three
-    static float angleFor (float rpm) { return degrees (-100.f + rpm * 200.f / 7.f); }
+    // how bright a lamp is while the starter cranks: it sags in time with the starter's pull (the
+    // same beat the needle shakes to) and drops out now and then, each lamp a little differently
+    float flicker (float seed) const {
+        auto noise = [] (float n) { float x = std::sin (n * 12.9898f) * 43758.5453f; return x - std::floor (x); };
+        float step = std::floor (time * 19.f);
+        float sag = 0.62f + 0.28f * std::sin (time * 22.f + seed);
+        float common = noise (step + 3.1f), own = noise (step * 1.7f + seed * 91.f);
+        if (common < 0.18f)
+            return 0.05f + 0.1f * own;   // all of them nearly out together
+        return juce::jlimit (0.f, 1.f, sag * (0.75f + 0.25f * own));
+    }
+    
+    // 1000 rpm at about twenty to ten round to 7000 just past three o'clock, measured off the real one
+    static float angleFor (float rpm) { return degrees (-104.f + rpm * 201.5f / 7.f); }
     
     // grey plastic with a sandy speckle, like the moulded dash
     void makeTexture() {
@@ -324,25 +425,25 @@ private:
     }
     
     // odometer-style drum: the words roll past a little window as it changes
+    // the window is part of the dial, so it's always there; the words roll in once the engine's running
     void drawDrum (juce::Graphics& g, float mono, float drumIn, float lit) const {
-        if (drumIn <= 0.f)
-            return;
-        
         g.setColour (juce::Colour (0xff0c0c0c));
         g.fillRect (drum);
-        g.setColour (juce::Colour (0xff4a4a48).withAlpha (drumIn));
+        g.setColour (juce::Colour (0xff4a4a48));
         g.drawRect (drum.expanded (size * 0.003f), juce::jmax (1.f, size * 0.003f));
         
         juce::Graphics::ScopedSaveState clip (g);
         g.reduceClipRegion (drum.toNearestInt());
         
         // rolls up from below as it comes in, then up again for mono
-        float roll = (1.f - easeOut (drumIn)) - easeOut (mono);
-        float pitch = drum.getHeight() * 1.1f;
-        g.setFont (drumFont);
-        g.setColour (markings.withAlpha (lit));
-        g.drawText ("STEREO", drum.translated (0.f, roll * pitch), juce::Justification::centred, false);
-        g.drawText ("MONO", drum.translated (0.f, (roll + 1.f) * pitch), juce::Justification::centred, false);
+        if (drumIn > 0.f) {
+            float roll = (1.f - easeOut (drumIn)) - easeOut (mono);
+            float pitch = drum.getHeight() * 1.1f;
+            g.setFont (drumFont);
+            g.setColour (markings.withAlpha (lit));
+            g.drawText ("STEREO", drum.translated (0.f, roll * pitch), juce::Justification::centred, false);
+            g.drawText ("MONO", drum.translated (0.f, (roll + 1.f) * pitch), juce::Justification::centred, false);
+        }
         
         // shading top and bottom, so it reads as a drum
         juce::ColourGradient shade (juce::Colours::black.withAlpha (0.85f), drum.getX(), drum.getY(),
@@ -353,11 +454,11 @@ private:
         g.fillRect (drum);
     }
     
-    // warning lamps: both indicator arrows for stereo, the blue lamp for mono. everything lights
-    // for a moment while the style comes in, like a bulb check
-    void drawLamps (juce::Graphics& g, float mono, float bulbCheck, float lightsOn) {
-        float arrows = juce::jmax (bulbCheck, (1.f - mono) * lightsOn);
-        float monoLit = juce::jmax (bulbCheck, mono * lightsOn);
+    // indicator lamps: both arrows for stereo, the blue lamp for mono. dark at key on, flickering
+    // while the starter cranks, then only the ones for the current mode come on
+    void drawLamps (juce::Graphics& g, float mono, float lampsOn, bool cranking) {
+        float arrows = cranking ? flicker (0.37f) : (1.f - mono) * lampsOn;
+        float monoLit = cranking ? flicker (0.71f) : mono * lampsOn;
         float w = size * 0.028f;
         
         auto arrow = [&] (juce::Point<float> at, bool pointsLeft) {
