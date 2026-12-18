@@ -57,6 +57,14 @@ public:
         // the swash runs at the same slant as the words, just under mono
         swashShape.startNewSubPath (119.9f, 280.2f);
         swashShape.cubicTo (168.3f, 259.8f, 224.4f, 280.9f, 264.4f, 257.3f);
+        
+        // nudge the words (and the swash with them) to look centred. measured dead centre reads
+        // too high, because BIGMONO already fills the top and the swash weighs down the bottom,
+        // so they sit about halfway between that and where they were traced
+        auto centreWords = juce::AffineTransform::translation (-5.75f, -8.f);
+        stereoShape.applyTransform (centreWords);
+        monoShape.applyTransform (centreWords);
+        swashShape.applyTransform (centreWords);
     }
     
     bool isAmbient() const override { return true; }
@@ -176,10 +184,6 @@ public:
             drawSprite (stereoSprite, lit.stereo);
             drawSprite (monoSprite, lit.mono);
         }
-        
-        // the board's rim catches a little of the light
-        g.setColour (pink.withAlpha (0.22f * lit.outer * board));
-        g.drawEllipse (boardBounds.reduced (size * 0.004f), juce::jmax (1.f, size * 0.003f));
     }
     
 private:
