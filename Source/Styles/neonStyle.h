@@ -63,6 +63,7 @@ public:
     void advance (float seconds) override { time += seconds; }
     
     juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::neon; }
+    float buttonRadius() const override { return 0.44f; }
     
     void resized (juce::Rectangle<float> bounds) override {
         // it's told its size again every time it's switched to: if that hasn't changed, the sign
@@ -108,7 +109,7 @@ public:
         lastMono = mono;
         
         float board = stage (presence, 0.f, 0.2f);
-        float hover = isOver ? 1.f : 0.94f;
+        float hover = isOver ? 0.97f : 0.94f;
         float hum = 0.97f + 0.02f * std::sin (time * 9.f) + 0.01f * std::sin (time * 23.f);
         
         // how lit each tube is: each strikes in turn as the sign comes on
@@ -152,7 +153,7 @@ public:
             if (presence < 1.f || settledAt < 0.f)
                 settledAt = time;
             if (time - settledAt > 0.6f) {
-                float otherHover = isOver ? 0.94f : 1.f;
+                float otherHover = isOver ? 0.94f : 0.97f;
                 sign.prepare (layerArea, isOver ? 0 : 1, pixelScale, [&] (juce::Graphics& sg) { drawFrame (sg, board, lit, otherHover); });
             }
         }

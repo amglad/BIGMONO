@@ -88,7 +88,7 @@ public:
     
     // only the round button responds to the mouse, not the whole window
     bool hitTest (int x, int y) override {
-        return square.getCentre().getDistanceFrom ({ (float) x, (float) y }) <= square.getWidth() * 0.38f;
+        return square.getCentre().getDistanceFrom ({ (float) x, (float) y }) <= square.getWidth() * styles[(size_t) shownStyle]->buttonRadius();
     }
     
     void paintButton (juce::Graphics& g, bool isOver, bool isDown) override {

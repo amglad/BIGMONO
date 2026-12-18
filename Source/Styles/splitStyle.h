@@ -26,6 +26,7 @@ public:
     SplitStyle() {}
     
     juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::split; }
+    float buttonRadius() const override { return 0.38f; }
     
     // keeps going until the spin has landed
     bool isBusy() const override { return spin != target; }
@@ -101,7 +102,7 @@ public:
     
 private:
     const juce::Colour disc { 0xff18181a };
-    const juce::Colour discHover { 0xff202023 };
+    const juce::Colour discHover { 0xff1c1c1f };
     const juce::Colour grey { 0xff5c5c63 };
     const juce::Colour mint { 0xff45d6a2 };
     

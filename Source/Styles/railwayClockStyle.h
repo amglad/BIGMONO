@@ -33,6 +33,7 @@ public:
     void advance (float seconds) override { time += seconds; }
     
     juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::railwayClock; }
+    float buttonRadius() const override { return 0.42f; }
     
     void resized (juce::Rectangle<float> bounds) override {
         // (it's told this as it comes in, so it's never leaving at that point)
@@ -233,7 +234,7 @@ private:
         g.fillEllipse (circle (centre, faceRadius + size * 0.008f));
         
         // white face, a little warmer round the edge
-        juce::ColourGradient paper (juce::Colour (isOver ? 0xffffffff : 0xfffbfbf8), centre, juce::Colour (0xffe9e7e1),
+        juce::ColourGradient paper (juce::Colour (isOver ? 0xfffdfdfc : 0xfffbfbf8), centre, juce::Colour (0xffe9e7e1),
                                     centre.translated (faceRadius, 0.f), true);
         g.setGradientFill (paper);
         g.fillEllipse (circle (centre, faceRadius));

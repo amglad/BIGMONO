@@ -22,6 +22,7 @@ public:
     BlueprintStyle() {}
     
     juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::blueprint; }
+    float buttonRadius() const override { return 0.44f; }
     
     void resized (juce::Rectangle<float> bounds) override {
         size = bounds.getWidth();
@@ -97,7 +98,7 @@ public:
         float circleSweep = easeOut (stage (presence, 0.5f, 0.9f));
         float typed = stage (presence, 0.7f, 1.f);
         float merge = easeOut (mono);
-        float ink = isOver ? 1.f : 0.88f;
+        float ink = isOver ? 0.94f : 0.88f;
         
         juce::Graphics::ScopedSaveState state (g);
         if (isDown)

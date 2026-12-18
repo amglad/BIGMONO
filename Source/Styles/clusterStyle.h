@@ -52,6 +52,7 @@ public:
     }
     
     juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::cluster; }
+    float buttonRadius() const override { return 0.44f; }
     
     void resized (juce::Rectangle<float> bounds) override {
         // (it's told this as it comes in, so it's never leaving at that point)
@@ -234,7 +235,7 @@ public:
             lightsOn = 1.f - stage (out, 0.35f, 0.7f);
             housing = 1.f - smooth (stage (out, 0.75f, 1.f));
         }
-        float lit = lightsOn * (isOver ? 1.f : 0.92f);
+        float lit = lightsOn * (isOver ? 0.96f : 0.92f);
         
         // where the needle is heading: idle for stereo, the red for mono, with a slow drift at idle
         // and a lazy bounce off the limiter up top
@@ -282,7 +283,7 @@ public:
             if (presence >= 1.f && settledAt < 0.f)
                 settledAt = time;
             if (settledAt >= 0.f && time - settledAt > 0.6f) {
-                float other = isOver ? 0.92f : 1.f;
+                float other = isOver ? 0.92f : 0.96f;
                 staticLayer.prepare (area, staticKey (other), pixelScale, [&] (juce::Graphics& lg) { drawHousing (lg, 1.f); drawDial (lg, other); });
             }
         }

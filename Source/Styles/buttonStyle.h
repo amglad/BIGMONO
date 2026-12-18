@@ -216,6 +216,10 @@ public:
     // the window colour behind this style (the arrows turn dark or light to suit it)
     virtual juce::Colour backgroundColour() const { return BIGMONO::Colours::background; }
     
+    // the radius of the button's own circle, as a fraction of the square it's given. the button
+    // only takes clicks and hover inside this circle
+    virtual float buttonRadius() const { return 0.38f; }
+    
     // how long this style takes to come in (presence 0 -> 1). leaving is always quick
     virtual float entranceSeconds() const { return 0.5f; }
     

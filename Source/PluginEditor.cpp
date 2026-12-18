@@ -17,9 +17,11 @@ BIGMONOAudioProcessorEditor::BIGMONOAudioProcessorEditor (BIGMONOAudioProcessor&
     // editor's size to whatever you need it to be.
     
     // mono button (state lives in the MONO parameter via monoAttachment)
-    addAndMakeVisible (monoButton);
+    // the arrows go underneath the mono button: their wide hit areas reach in under its square,
+    // and anything outside the button's circle falls through to them
     addAndMakeVisible (leftArrow);
     addAndMakeVisible (rightArrow);
+    addAndMakeVisible (monoButton);
     
     // wraps around at either end
     leftArrow.onClick = [this] { stepStyle (-1); };
@@ -89,7 +91,8 @@ void BIGMONOAudioProcessorEditor::resized()
     // scaled to the current window size
     float scale = getWidth() / 470.f;
     
-    leftArrow.setBounds ((juce::Rectangle<float> (0.f, 0.f, 37.f, 400.f) * scale).toNearestInt());
+    // the arrows' hit areas reach 75 in from each side, under the button area
+    leftArrow.setBounds ((juce::Rectangle<float> (0.f, 0.f, 75.f, 400.f) * scale).toNearestInt());
     monoButton.setBounds ((juce::Rectangle<float> (37.f, 0.f, 396.f, 400.f) * scale).toNearestInt());
-    rightArrow.setBounds ((juce::Rectangle<float> (433.f, 0.f, 37.f, 400.f) * scale).toNearestInt());
+    rightArrow.setBounds ((juce::Rectangle<float> (395.f, 0.f, 75.f, 400.f) * scale).toNearestInt());
 }

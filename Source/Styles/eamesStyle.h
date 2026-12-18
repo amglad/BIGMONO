@@ -23,6 +23,7 @@ public:
     EamesStyle() {}
     
     juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::eames; }
+    float buttonRadius() const override { return 0.385f; }
     
     void resized (juce::Rectangle<float> bounds) override {
         size = bounds.getWidth();
@@ -106,7 +107,7 @@ public:
 private:
     const juce::Colour walnut { 0xff6a4430 };
     const juce::Colour cream { 0xfff3ead7 };
-    const juce::Colour creamHover { 0xffede2cc };
+    const juce::Colour creamHover { 0xfff0e6d2 };
     const juce::Colour ink { 0xff2a2420 };
     const juce::Colour teal { 0xff2d8a83 };
     const juce::Colour mustard { 0xffe4a833 };

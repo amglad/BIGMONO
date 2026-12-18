@@ -46,6 +46,7 @@ public:
     }
     
     juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::scope; }
+    float buttonRadius() const override { return 0.44f; }
     
     void resized (juce::Rectangle<float> bounds) override {
         // it's told its size again every time it's switched to: if that hasn't changed, the bezel
@@ -98,7 +99,7 @@ public:
         f.focus = stage (presence, 0.45f, 0.95f);
         f.label = stage (presence, 0.6f, 0.9f);
         f.mono = mono;
-        f.intensity = (isOver ? 1.f : 0.88f) * (0.97f + 0.03f * std::sin (time * 9.3f));
+        f.intensity = (isOver ? 0.94f : 0.88f) * (0.97f + 0.03f * std::sin (time * 9.3f));
         
         // the screen's own resolution, before the zoom below: the bezel, the glass and the trace are
         // all kept at this, so the zoom (and a press) just draws them scaled

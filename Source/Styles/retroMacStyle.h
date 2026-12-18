@@ -26,6 +26,7 @@ public:
     RetroMacStyle() {}
     
     juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::retroMac; }
+    float buttonRadius() const override { return 0.4f; }
     
     void resized (juce::Rectangle<float> bounds) override {
         area = bounds;
@@ -160,7 +161,7 @@ public:
     
 private:
     const juce::Colour beige { 0xffe6dfca };
-    const juce::Colour beigeHover { 0xffdfd7bf };
+    const juce::Colour beigeHover { 0xffe3dbc5 };
     const juce::Colour bezelColour { 0xffd3cab1 };
     const juce::Colour groove { 0xffbdb399 };
     const juce::Colour paper { 0xfff3f2ea };

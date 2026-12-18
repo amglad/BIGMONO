@@ -36,8 +36,14 @@ public:
     void advance (float seconds) override { time += seconds; }
     
     juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::radar; }
+    float buttonRadius() const override { return 0.44f; }
     
     void resized (juce::Rectangle<float> bounds) override {
+        // the button calls this every time the style comes back in, so keep everything drawn
+        // so far unless the size really changed
+        if (bounds == area && size > 0.f)
+            return;
+        
         area = bounds;
         size = bounds.getWidth();
         centre = bounds.getCentre();
@@ -75,8 +81,11 @@ public:
         screenPath.clear();
         screenPath.addEllipse (circleBounds (centre, screenRadius));
         beamSprite = {};
-        staticPhosphor.reset();
+        gridLayer.reset();
+        for (auto& piece : pieces)
+            piece.layer.reset();
         overlay.reset();
+        calmSince = -1.f;
         
         // where the two contacts sit in stereo, and where they meet for mono, in the bottom half
         leftBlip = centre.translated (-screenRadius * 0.46f, screenRadius * 0.2f);
@@ -101,13 +110,16 @@ public:
         f.blips = stage (presence, 0.55f, 0.85f);
         f.label = stage (presence, 0.75f, 1.f);
         f.merge = easeOut (mono);
-        f.ink = isOver ? 1.f : 0.85f;
+        f.ink = isOver ? 0.925f : 0.85f;
         
         // steady sweep, with an extra quick turn while the style comes in
         f.beamAngle = juce::MathConstants<float>::twoPi * (time / sweepSeconds + easeOut (presence));
         
         // slow uneven flicker, like a tired tube
         f.flicker = 0.93f + 0.04f * std::sin (time * 13.f) + 0.03f * std::sin (time * 31.7f + 1.3f);
+        
+        // screen pixels per point, taken before the press zoom so pressing doesn't redraw anything
+        float pixelScale = CachedLayer::pixelScaleOf (g);
         
         juce::Graphics::ScopedSaveState state (g);
         if (isDown)
@@ -137,17 +149,23 @@ public:
         g.setGradientFill (band);
         g.fillRect (screen.withY (bandY - size * 0.08f).withHeight (size * 0.16f));
         
-        // the parts of the phosphor that sit still (rings, ticks, labels) are drawn with their glow
-        // once and reused until one of them changes; the flicker just dims the stored picture
-        auto staticKey = GlowLayer::keyFor ({ f.rings, f.ticks, f.blips, f.label, f.merge, f.ink });
-        staticPhosphor.draw (g, area, staticKey, [&] (juce::Graphics& lg) {
-            glow.draw (lg, area, size * 0.03f, [&] (juce::Graphics& gg) { drawStatic (gg, f); });
-        }, f.flicker);
+        drawPhosphor (g, f, pixelScale);
+        
+        // once it's settled, draw the other hover look ahead of time so moving the mouse onto
+        // the button (and clicking it) doesn't have to wait for a new glow
+        if (presence >= 1.f && (f.merge <= 0.f || f.merge >= 1.f)) {
+            if (calmSince < 0.f)
+                calmSince = time;
+            else if (time - calmSince > 0.6f)
+                prepareInk (f, isOver ? 0.85f : 0.925f, pixelScale);
+        } else {
+            calmSince = -1.f;
+        }
         
         drawBeam (g, f);
         drawContacts (g, f);
         
-        // scan lines, dark edge and a soft reflection on the glass, all drawn once
+        // scan lines, dark edge, a soft reflection on the glass and the inner shadow, all drawn once
         overlay.draw (g, area, 1, [&] (juce::Graphics& lg) {
             lg.setColour (juce::Colours::black.withAlpha (0.28f));
             lg.fillPath (scanLines);
@@ -163,9 +181,9 @@ public:
                                         glass.translated (screenRadius * 0.6f, 0.f), true);
             lg.setGradientFill (shine);
             lg.fillEllipse (screen);
-        });
-        
-        innerShadow.render (g, screenPath);
+            
+            innerShadow.render (lg, screenPath);
+        }, 1.f, pixelScale);
         
         // flash while the line is still thin
         if (f.warm < 1.f) {
@@ -197,16 +215,26 @@ private:
     juce::Font labelFont { juce::FontOptions() }, smallFont { juce::FontOptions() };
     std::array<Speck, 14> clutter;
     
+    // a piece of phosphor text with its own small glow picture, so the text can fade and slide
+    // for mono without the whole screen's glow being blurred again every frame
+    struct Piece {
+        CachedLayer layer { 2 };
+        GlowLayer glow { 2 };
+    };
+    enum { tagL, tagR, tagLR, wordStereo, wordMono };
+    
     GlowLayer glow { 2 };
-    CachedLayer staticPhosphor, overlay;
+    CachedLayer gridLayer { 2 }, overlay;
+    std::array<Piece, 5> pieces;
+    float calmSince = -1.f;
     juce::Image beamSprite;
     float beamSpriteScale = 0.f;
     melatonin::InnerShadow innerShadow { juce::Colours::black.withAlpha (0.8f), 18 };
     
     static juce::Rectangle<float> circleBounds (juce::Point<float> c, float r) { return juce::Rectangle<float> (r * 2.f, r * 2.f).withCentre (c); }
     
-    // rings, crosshair, ticks, the L/R tags and the label: the phosphor that doesn't move
-    void drawStatic (juce::Graphics& g, const Frame& f) const {
+    // rings, crosshair and ticks: the phosphor that doesn't move
+    void drawGrid (juce::Graphics& g, const Frame& f) const {
         float ink = f.ink;
         
         // range rings ripple out from the middle one after another
@@ -222,33 +250,102 @@ private:
         g.fillPath (crosshair);
         g.setColour (phosphor.withAlpha (0.55f * f.ticks * ink));
         g.strokePath (tickPath, juce::PathStrokeType (thin));
+    }
+    
+    // the grid, then the L and R tags beside the contacts (swapping for L+R once they've met)
+    // and the label, which swaps as the contacts merge. each is a stored picture with its glow,
+    // so mono only fades and slides them
+    void drawPhosphor (juce::Graphics& g, const Frame& f, float pixelScale) {
+        gridLayer.draw (g, area, GlowLayer::keyFor ({ f.rings, f.ticks, f.ink }), [&] (juce::Graphics& lg) {
+            glow.draw (lg, area, size * 0.03f, [&] (juce::Graphics& gg) { drawGrid (gg, f); });
+        }, f.flicker, pixelScale);
         
-        // L and R tags beside the contacts, swapping for L+R once they've met
         if (f.blips > 0.f) {
-            auto left = leftBlip + (monoBlip - leftBlip) * f.merge;
-            auto right = rightBlip + (monoBlip - rightBlip) * f.merge;
-            g.setFont (smallFont);
-            auto tag = [&] (const juce::String& text, juce::Point<float> at) {
-                g.drawText (text, juce::Rectangle<float> (size * 0.1f, size * 0.04f).withCentre (at.translated (0.f, -size * 0.045f)),
-                            juce::Justification::centred, false);
-            };
-            g.setColour (phosphor.withAlpha (0.8f * f.blips * (1.f - f.merge) * ink));
-            tag ("L", left);
-            tag ("R", right);
-            g.setColour (phosphor.withAlpha (0.8f * f.blips * f.merge * ink));
-            tag ("L+R", monoBlip);
+            float alpha = tagAlpha (f);
+            drawPiece (g, tagL, alpha, f.flicker * (1.f - f.merge), snapped ((monoBlip - leftBlip) * f.merge, pixelScale), pixelScale);
+            drawPiece (g, tagR, alpha, f.flicker * (1.f - f.merge), snapped ((monoBlip - rightBlip) * f.merge, pixelScale), pixelScale);
+            drawPiece (g, tagLR, alpha, f.flicker * f.merge, {}, pixelScale);
         }
         
-        // label flickers on like a readout, and swaps as the contacts merge
+        // label flickers on like a readout
         if (f.label > 0.f) {
-            float on = f.label >= 1.f ? 1.f : (std::fmod (f.label * 7.f, 1.f) > 0.35f ? f.label : f.label * 0.3f);
-            auto box = juce::Rectangle<float> (screenRadius * 1.2f, size * 0.07f).withCentre (centre.translated (0.f, screenRadius * 0.62f));
-            g.setFont (labelFont);
-            g.setColour (phosphor.withAlpha (on * (1.f - f.merge) * ink));
-            g.drawText ("STEREO", box, juce::Justification::centred, false);
-            g.setColour (phosphor.withAlpha (on * f.merge * ink));
-            g.drawText ("MONO", box, juce::Justification::centred, false);
+            float alpha = labelAlpha (f);
+            drawPiece (g, wordStereo, alpha, f.flicker * (1.f - f.merge), {}, pixelScale);
+            drawPiece (g, wordMono, alpha, f.flicker * f.merge, {}, pixelScale);
         }
+    }
+    
+    float tagAlpha (const Frame& f) const { return 0.8f * f.blips * f.ink; }
+    
+    float labelAlpha (const Frame& f) const {
+        float on = f.label >= 1.f ? 1.f : (std::fmod (f.label * 7.f, 1.f) > 0.35f ? f.label : f.label * 0.3f);
+        return on * f.ink;
+    }
+    
+    // where a piece's text sits (with the contacts apart, for the tags that slide) and the font
+    juce::Rectangle<float> pieceBox (int which) const {
+        auto tag = [&] (juce::Point<float> at) {
+            return juce::Rectangle<float> (size * 0.1f, size * 0.04f).withCentre (at.translated (0.f, -size * 0.045f));
+        };
+        switch (which) {
+            case tagL: return tag (leftBlip);
+            case tagR: return tag (rightBlip);
+            case tagLR: return tag (monoBlip);
+            default: return juce::Rectangle<float> (screenRadius * 1.2f, size * 0.07f).withCentre (centre.translated (0.f, screenRadius * 0.62f));
+        }
+    }
+    
+    // the box with room round it for the glow, lined up with the glow's half size pixels
+    juce::Rectangle<float> pieceRoom (int which, float pixelScale) const {
+        auto room = pieceBox (which).expanded (size * 0.075f) - area.getPosition();
+        return CachedLayer::snap (room, pixelScale * 0.5f) + area.getPosition();
+    }
+    
+    void drawPieceText (juce::Graphics& g, int which, float alpha) const {
+        static const char* texts[] = { "L", "R", "L+R", "STEREO", "MONO" };
+        g.setFont (which <= tagLR ? smallFont : labelFont);
+        g.setColour (phosphor.withAlpha (alpha));
+        g.drawText (texts[which], pieceBox (which), juce::Justification::centred, false);
+    }
+    
+    void drawPiece (juce::Graphics& g, int which, float alpha, float opacity, juce::Point<float> offset, float pixelScale) {
+        if (alpha <= 0.f || opacity <= 0.f)
+            return;
+        
+        juce::Graphics::ScopedSaveState state (g);
+        g.addTransform (juce::AffineTransform::translation (offset));
+        auto room = pieceRoom (which, pixelScale);
+        auto& piece = pieces[(size_t) which];
+        piece.layer.draw (g, room, GlowLayer::keyFor ({ alpha }), [&] (juce::Graphics& lg) {
+            piece.glow.draw (lg, room, size * 0.03f, [&] (juce::Graphics& gg) { drawPieceText (gg, which, alpha); });
+        }, opacity, pixelScale);
+    }
+    
+    // draws the grid and text for another ink (hover) ahead of time, one picture per frame
+    void prepareInk (const Frame& f, float ink, float pixelScale) {
+        Frame o = f;
+        o.ink = ink;
+        auto gridKey = GlowLayer::keyFor ({ o.rings, o.ticks, o.ink });
+        if (! gridLayer.has (area, gridKey, pixelScale)) {
+            gridLayer.prepare (area, gridKey, pixelScale, [&] (juce::Graphics& lg) {
+                glow.draw (lg, area, size * 0.03f, [&] (juce::Graphics& gg) { drawGrid (gg, o); });
+            });
+            return;
+        }
+        
+        for (int which = tagL; which <= wordMono; ++which) {
+            float alpha = which <= tagLR ? tagAlpha (o) : labelAlpha (o);
+            auto room = pieceRoom (which, pixelScale);
+            auto& piece = pieces[(size_t) which];
+            piece.layer.prepare (room, GlowLayer::keyFor ({ alpha }), pixelScale, [&] (juce::Graphics& lg) {
+                piece.glow.draw (lg, room, size * 0.03f, [&] (juce::Graphics& gg) { drawPieceText (gg, which, alpha); });
+            });
+        }
+    }
+    
+    // moves by whole screen pixels, so a stored picture is copied rather than resampled
+    static juce::Point<float> snapped (juce::Point<float> p, float pixelScale) {
+        return { std::round (p.x * pixelScale) / pixelScale, std::round (p.y * pixelScale) / pixelScale };
     }
     
     // the beam and its fading trail, glow and all, are drawn once pointing straight up and then

@@ -35,10 +35,17 @@ public:
     }
     
     juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::rams; }
+    float buttonRadius() const override { return 0.4f; }
     
     void resized (juce::Rectangle<float> bounds) override {
+        // the button calls this every time the style comes back in, so keep everything drawn
+        // so far unless the size really changed
+        if (bounds == area && size > 0.f)
+            return;
+        
         area = bounds;
         faceLayer.reset();
+        shadowLayer.reset();
         size = bounds.getWidth();
         centre = bounds.getCentre();
         faceRadius = size * 0.4f;
@@ -83,35 +90,30 @@ public:
         float labels = stage (presence, 0.75f, 1.f);
         float slide = smooth (mono);
         
+        // screen pixels per point, taken before the zoom so the zoom doesn't redraw anything
+        float pixelScale = CachedLayer::pixelScaleOf (g);
+        
         juce::Graphics::ScopedSaveState state (g);
         float scale = (0.88f + 0.12f * face) * (isDown ? 0.98f : 1.f);
         g.addTransform (juce::AffineTransform::scale (scale, scale, centre.x, centre.y));
         
-        // the face, its shadow and the grille only change while it comes in or on hover, so
-        // they're drawn once and reused while the knob moves
-        faceLayer.draw (g, area, GlowLayer::keyFor ({ face, grilleIn, isOver ? 1.f : 0.f }), [&] (juce::Graphics& g) {
-            // face with a soft shadow under it and a fine rim
-            auto faceBounds = circleBounds (centre, faceRadius);
-            juce::Path facePath;
-            facePath.addEllipse (faceBounds);
-            faceShadow.setOpacity (0.3f * face);
-            faceShadow.render (g, facePath);
-            g.setColour ((isOver ? faceHover : faceColour).withAlpha (face));
-            g.fillPath (facePath);
-            g.setColour (rim.withAlpha (face));
-            g.drawEllipse (faceBounds.reduced (size * 0.002f), juce::jmax (1.f, size * 0.004f));
-        
-            // grille fills in from the top, a row at a time
-            int rows = (int) grilleRows.size();
-            for (int i = 0; i < rows; ++i) {
-                float row = stage (grilleIn, (float) i / (float) rows * 0.7f, (float) i / (float) rows * 0.7f + 0.3f);
-                if (row <= 0.f)
-                    continue;
-                g.setColour (hole.withAlpha (row));
-                g.fillPath (grilleRows[(size_t) i]);
-            }
-        
-        });
+        if (face >= 1.f && grilleIn >= 1.f) {
+            // settled: the face, its shadow and the grille only change on hover, so they're
+            // drawn once (for each hover look) and reused while the knob moves
+            faceLayer.draw (g, area, isOver ? 1 : 0, [&] (juce::Graphics& lg) {
+                faceShadow.setOpacity (0.3f);
+                faceShadow.render (lg, facePath());
+                drawFace (lg, 1.f, 1.f, isOver);
+            }, 1.f, pixelScale);
+        } else {
+            // coming in or going out: the shadow is stored once and faded, the face and grille
+            // are drawn straight in as they build
+            shadowLayer.draw (g, area, 1, [&] (juce::Graphics& lg) {
+                faceShadow.setOpacity (0.3f);
+                faceShadow.render (lg, facePath());
+            }, face, pixelScale);
+            drawFace (g, face, grilleIn, isOver);
+        }
         
         // switch slot opens out sideways from the middle
         if (slotIn > 0.f) {
@@ -130,7 +132,7 @@ public:
             juce::Path knobPath;
             knobPath.addEllipse (circleBounds (knob, r));
             knobShadow.render (g, knobPath);
-            g.setColour (isOver ? knobColour.brighter (0.15f) : knobColour);
+            g.setColour (isOver ? knobColour.brighter (0.075f) : knobColour);
             g.fillPath (knobPath);
             
             // orange dot on the knob once it's at mono
@@ -156,7 +158,7 @@ public:
     
 private:
     const juce::Colour faceColour { 0xffefece5 };
-    const juce::Colour faceHover { 0xffe9e5dd };
+    const juce::Colour faceHover { 0xffece9e1 };
     const juce::Colour rim { 0xffd3cec5 };
     const juce::Colour hole { 0xff8f8a81 };
     const juce::Colour slotColour { 0xffdcd7ce };
@@ -169,13 +171,37 @@ private:
     juce::Rectangle<float> area, slot;
     std::vector<juce::Path> grilleRows;
     juce::Font labelFont { juce::FontOptions() };
-    CachedLayer faceLayer;
+    CachedLayer faceLayer { 2 }, shadowLayer;
     melatonin::DropShadow faceShadow { juce::Colours::black.withAlpha (0.16f), 16 };
     melatonin::DropShadow knobShadow { juce::Colours::black.withAlpha (0.16f), 5 };
     
     static juce::Rectangle<float> circleBounds (juce::Point<float> c, float r) { return juce::Rectangle<float> (r * 2.f, r * 2.f).withCentre (c); }
     static float smooth (float t) { return t * t * (3.f - 2.f * t); }
     static float unsmooth (float y) { return 0.5f - std::sin (std::asin (1.f - 2.f * y) / 3.f); }
+    
+    juce::Path facePath() const {
+        juce::Path path;
+        path.addEllipse (circleBounds (centre, faceRadius));
+        return path;
+    }
+    
+    // face with a fine rim, then the grille filling in from the top, a row at a time
+    void drawFace (juce::Graphics& g, float face, float grilleIn, bool isOver) const {
+        auto faceBounds = circleBounds (centre, faceRadius);
+        g.setColour ((isOver ? faceHover : faceColour).withAlpha (face));
+        g.fillEllipse (faceBounds);
+        g.setColour (rim.withAlpha (face));
+        g.drawEllipse (faceBounds.reduced (size * 0.002f), juce::jmax (1.f, size * 0.004f));
+        
+        int rows = (int) grilleRows.size();
+        for (int i = 0; i < rows; ++i) {
+            float row = stage (grilleIn, (float) i / (float) rows * 0.7f, (float) i / (float) rows * 0.7f + 0.3f);
+            if (row <= 0.f)
+                continue;
+            g.setColour (hole.withAlpha (row));
+            g.fillPath (grilleRows[(size_t) i]);
+        }
+    }
     
     juce::Point<float> knobAt (float mono) const { return { knobLeft + (knobRight - knobLeft) * smooth (mono), slot.getCentreY() }; }
     

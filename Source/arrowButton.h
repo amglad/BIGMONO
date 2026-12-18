@@ -22,10 +22,16 @@ public:
     ~ArrowButton () {}
     
     void resized() override {
+        // the arrow sits in the outer edge strip (37 of the 400 tall window), though the button
+        // reaches further in to be easier to hit
         auto bounds = getLocalBounds().toFloat();
-        // sized for a 37 wide strip: the chevron is 7.2 across and 16 tall
-        float w = bounds.getWidth() * (7.2f / 37.f), h = bounds.getWidth() * (16.f / 37.f);
-        float x = bounds.getCentreX() + (isRight ? -w : w) * 0.5f, y = bounds.getCentreY();
+        float strip = bounds.getHeight() * (37.f / 400.f);
+        bounds = isRight ? bounds.removeFromRight (strip) : bounds.removeFromLeft (strip);
+        // sized for a 37 wide strip: the chevron is 7.2 across and 16 tall, nudged 3 in from the
+        // window edge
+        float unit = bounds.getWidth() / 37.f;
+        float w = 7.2f * unit, h = 16.f * unit;
+        float x = bounds.getCentreX() + (isRight ? -w : w) * 0.5f + (isRight ? -3.f : 3.f) * unit, y = bounds.getCentreY();
         float tip = isRight ? x + w : x - w;
         
         chevron.clear();
@@ -33,7 +39,7 @@ public:
         chevron.lineTo (tip, y);
         chevron.lineTo (x, y + h * 0.5f);
         
-        stroke = bounds.getWidth() * (2.4f / 37.f);
+        stroke = 2.4f * unit;
     }
     
     void paintButton (juce::Graphics& g, bool isOver, bool isDown) override {

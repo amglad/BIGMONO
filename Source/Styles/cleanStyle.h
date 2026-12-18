@@ -24,6 +24,7 @@ public:
     }
     
     juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::clean; }
+    float buttonRadius() const override { return 0.38f; }
     
     void resized (juce::Rectangle<float> bounds) override {
         size = bounds.getWidth();
@@ -94,7 +95,7 @@ private:
     // the face is the window's own warm off-white, so at rest it's just the ring and the word;
     // hover dims it to a soft grey-white. ring and text stay neutral silver-grey
     const juce::Colour face { BIGMONO::Colours::StyleBackgrounds::clean };
-    const juce::Colour faceHover { 0xffe2e1df };
+    const juce::Colour faceHover { 0xffe7e6e3 };
     const juce::Colour ringGrey { 0xffc2c2c2 };
     const juce::Colour textGrey { 0xff8c8c8c };
     
