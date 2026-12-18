@@ -32,7 +32,7 @@ public:
     ClusterStyle() {}
     
     bool isAmbient() const override { return true; }
-    float entranceSeconds() const override { return 3.2f; }
+    float entranceSeconds() const override { return 3.2f - (keyOnSeconds - quickKeyOn); }
     
     // steps the needle towards where it should be, as a slightly underdamped spring
     void advance (float seconds) override {
@@ -54,6 +54,15 @@ public:
     juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::cluster; }
     
     void resized (juce::Rectangle<float> bounds) override {
+        // (it's told this as it comes in, so it's never leaving at that point)
+        leaving = false;
+        lastPresence = 0.f;
+        
+        // it's told its size again every time it's switched to: if that hasn't changed, everything
+        // drawn last time is still good, so coming back to it doesn't have to draw it all again
+        if (bounds == area && size > 0.f)
+            return;
+        
         area = bounds;
         size = bounds.getWidth();
         centre = bounds.getCentre();
@@ -173,9 +182,15 @@ public:
         monoLamp = centre.withY (lampY);
         rightLamp = centre.translated (size * 0.06f, 0.f).withY (lampY);
         
+        // the parts that are stored as pictures only cover what they need to
+        dialArea = circleBounds (centre, cowlRadius).expanded (size * 0.005f);
+        glassArea = circleBounds (centre, dialRadius * 1.02f).expanded (1.f);
+        
         makeTexture();
         makeDust();
-        housingLayer.reset();
+        staticLayer.reset();
+        shadowLayer.reset();
+        plasticLayer.reset();
         dialLayer.reset();
         glassLayer.reset();
         needleShadow = {};   // remade at the right size on the next paint
@@ -186,14 +201,39 @@ public:
         if (presence <= 0.f)
             return;
         
+        // leaving has its own, calmer version rather than the start-up backwards: key off. the
+        // word rolls away and the lamps go out, the needle sinks smoothly back to its pin (no
+        // starter, no snap), the dial lights dim, then the dial and the housing fade away
+        if (presence >= 1.f)
+            leaving = false;
+        else if (presence < lastPresence)
+            leaving = true;
+        else if (presence > lastPresence)
+            leaving = false;
+        lastPresence = presence;
+        
+        // the start-up below is laid out over 3.2s, with about a second of key-on before the
+        // starter cranks. that wait is squeezed to half a second; everything after plays as it was
+        if (! leaving)
+            presence = startUpTime (presence);
+        
         // a real start, over the 3.2s entrance: key on and bulb check, crank, catch, settle
         float housing = easeOut (stage (presence, 0.f, 0.1f));
         float lightsOn = stage (presence, 0.06f, 0.14f);
-        float cranking = presence > 0.32f && presence < 0.5f ? 1.f : 0.f;
+        float cranking = ! leaving && presence > 0.32f && presence < 0.5f ? 1.f : 0.f;
         float caught = stage (presence, 0.5f, 1.f);
         float drumIn = stage (presence, 0.55f, 0.75f);
         float lampsOn = stage (presence, 0.52f, 0.6f);                         // indicators wake once it's running
         float crankFlicker = cranking > 0.f ? flicker (0.f) : 0.f;
+        float needleFall = 1.f;
+        if (leaving) {
+            float out = 1.f - presence;
+            drumIn = 1.f - stage (out, 0.f, 0.4f);
+            lampsOn = 1.f - stage (out, 0.f, 0.35f);
+            needleFall = 1.f - smooth (stage (out, 0.f, 0.75f));
+            lightsOn = 1.f - stage (out, 0.35f, 0.7f);
+            housing = 1.f - smooth (stage (out, 0.75f, 1.f));
+        }
         float lit = lightsOn * (isOver ? 1.f : 0.92f);
         
         // where the needle is heading: idle for stereo, the red for mono, with a slow drift at idle
@@ -203,7 +243,7 @@ public:
         float limiter = std::fmod (time * 2.5f, 1.f);
         running -= mono * mono * 0.25f * (limiter < 0.25f ? limiter / 0.25f : 1.f - (limiter - 0.25f) / 0.75f);
         
-        if (presence >= 1.f)
+        if (presence >= 1.f || leaving)
             targetRpm = running;
         else if (presence < 0.32f)
             targetRpm = 0.f;                                                    // key on, engine off
@@ -214,46 +254,121 @@ public:
         
         // jump straight to the right place if we're drawn without having been stepped (opening the
         // editor), and with the key on but the engine off, sit dead still on the stop pin
-        if ((presence >= 1.f && ! hasStepped) || presence < 0.32f) {
+        if ((presence >= 1.f && ! hasStepped) || (presence < 0.32f && ! leaving)) {
             needleRpm = targetRpm;
             needleVelocity = 0.f;
         }
-        float rpm = juce::jlimit (0.f, 7.3f, needleRpm);
+        float rpm = juce::jlimit (0.f, 7.3f, needleRpm) * needleFall;
+        
+        // the screen's own resolution, before the zoom below: the stored pictures are kept at this,
+        // so zooming in (and pressing) just draws them scaled rather than drawing them again
+        pixelScale = CachedLayer::pixelScaleOf (g);
         
         juce::Graphics::ScopedSaveState state (g);
         float scale = (0.95f + 0.05f * housing) * (isDown ? 0.97f : 1.f);
         g.addTransform (juce::AffineTransform::scale (scale, scale, centre.x, centre.y));
         
-        // speckled plastic housing, drawn once (it only changes as it fades in)
-        housingLayer.draw (g, area, GlowLayer::keyFor ({ housing }), [&] (juce::Graphics& g) {
-            juce::Path housingPath;
-            housingPath.addEllipse (circleBounds (centre, housingRadius));
-            
-            // a light, soft shadow so the gauge sits on the window instead of looking cut out
-            housingShadow.setRadius (size * 0.045f).setOffset (0.f, size * 0.01f);
-            housingShadow.setOpacity (housing);
-            housingShadow.render (g, housingPath);
-            {
-                juce::Graphics::ScopedSaveState clip (g);
-                g.reduceClipRegion (housingPath);
-                g.setOpacity (housing);
-                g.drawImage (texture, area);
-            }
-            g.setColour (juce::Colours::black.withAlpha (0.5f * housing));
-            g.drawEllipse (circleBounds (centre, housingRadius - size * 0.002f), juce::jmax (1.f, size * 0.004f));
-        });
-        
         // everything inside the housing fades up together, just behind it
-        float dialIn = stage (presence, 0.04f, 0.12f);
+        float dialIn = leaving ? 1.f - stage (1.f - presence, 0.6f, 0.9f) : stage (presence, 0.04f, 0.12f);
+        
+        // once it's all in and lit, the housing and the dial are one stored picture (two, hovered and
+        // not, kept when it's switched away); while it comes in they're separate, as the dial fades
+        // up on its own and its lights come up
+        if (housing >= 1.f && dialIn >= 1.f && lightsOn >= 1.f) {
+            staticLayer.draw (g, area, staticKey (lit), [&] (juce::Graphics& lg) { drawHousing (lg, 1.f); drawDial (lg, lit); }, 1.f, pixelScale);
+            
+            // the other hover look gets drawn ahead of time, a moment after it's settled, so
+            // moving onto the button doesn't stall a frame
+            if (presence >= 1.f && settledAt < 0.f)
+                settledAt = time;
+            if (settledAt >= 0.f && time - settledAt > 0.6f) {
+                float other = isOver ? 0.92f : 1.f;
+                staticLayer.prepare (area, staticKey (other), pixelScale, [&] (juce::Graphics& lg) { drawHousing (lg, 1.f); drawDial (lg, other); });
+            }
+        }
+        else {
+            // coming in: the shadow and the plastic are each a stored picture, faded up together,
+            // so nothing's drawn again while it fades (the dark edge is just a line, drawn as it goes)
+            settledAt = -1.f;
+            shadowLayer.draw (g, area, 1, [&] (juce::Graphics& lg) { drawHousingShadow (lg); }, housing, pixelScale);
+            plasticLayer.draw (g, circleBounds (centre, housingRadius).expanded (1.f), 1, [&] (juce::Graphics& lg) { drawPlastic (lg); }, housing, pixelScale);
+            drawHousingEdge (g, housing);
+        }
+        
+        if (presence < 1.f)
+            settledAt = -1.f;
         if (dialIn <= 0.f)
             return;
-        bool fading = dialIn < 1.f;
-        if (fading)
-            g.beginTransparencyLayer (dialIn);
         
-        // the cowl and the whole dial face with its markings: drawn once, and again only while the
-        // dial lights come up, the lamps check, or the hover changes
-        dialLayer.draw (g, area, GlowLayer::keyFor ({ lit }), [&] (juce::Graphics& g) {
+        bool separate = ! (housing >= 1.f && dialIn >= 1.f && lightsOn >= 1.f);
+        // (everything faded here is inside the cowl, so the fade only needs to cover that)
+        bool fading = dialIn < 1.f;
+        if (fading) {
+            g.saveState();
+            g.reduceClipRegion (dialArea.getSmallestIntegerContainer());
+            g.beginTransparencyLayer (dialIn);
+        }
+        if (separate) {
+            // the bare dial is stored and the markings drawn on it as they light up
+            dialLayer.draw (g, dialArea, 1, [&] (juce::Graphics& lg) { drawDialFace (lg); }, 1.f, pixelScale);
+            drawMarkings (g, lit);
+        }
+        
+        drawDrum (g, mono, drumIn, lit);
+        g.setColour (juce::Colour (0xff8a1a14).interpolatedWith (red, crankFlicker));
+        g.fillEllipse (circleBounds (tempDot, size * 0.009f));
+        drawLamps (g, mono, lampsOn, cranking > 0.f);
+        drawNeedle (g, rpm, lit);
+        drawGlass (g);
+        
+        if (fading) {
+            g.endTransparencyLayer();
+            g.restoreState();
+        }
+    }
+    
+private:
+    // speckled plastic housing, with a light, soft shadow so the gauge sits on the window instead
+    // of looking cut out
+    void drawHousing (juce::Graphics& g, float housing) {
+        drawHousingShadow (g);
+        drawPlastic (g);
+        drawHousingEdge (g, housing);
+    }
+    
+    void drawHousingShadow (juce::Graphics& g) {
+        juce::Path housingPath;
+        housingPath.addEllipse (circleBounds (centre, housingRadius));
+        housingShadow.setRadius (size * 0.045f).setOffset (0.f, size * 0.01f);
+        housingShadow.setOpacity (1.f);   // (melatonin's opacity is the shadow colour's alpha, so this is the full shadow)
+        housingShadow.render (g, housingPath);
+    }
+    
+    void drawPlastic (juce::Graphics& g) const {
+        juce::Path housingPath;
+        housingPath.addEllipse (circleBounds (centre, housingRadius));
+        juce::Graphics::ScopedSaveState clip (g);
+        g.reduceClipRegion (housingPath);
+        g.setOpacity (1.f);
+        g.drawImage (texture, area);
+    }
+    
+    void drawHousingEdge (juce::Graphics& g, float housing) const {
+        g.setColour (juce::Colours::black.withAlpha (0.5f * housing));
+        g.drawEllipse (circleBounds (centre, housingRadius - size * 0.002f), juce::jmax (1.f, size * 0.004f));
+    }
+    
+    static juce::int64 staticKey (float lit) { return GlowLayer::keyFor ({ lit, 7.f }); }
+    
+    // the cowl and the whole dial face with its markings
+    void drawDial (juce::Graphics& g, float lit) {
+        drawDialFace (g);
+        drawMarkings (g, lit);
+    }
+    
+    // the cowl and the bare dial with its pockets
+    void drawDialFace (juce::Graphics& g) {
+        {
             // deep black cowl, worn a little lighter round the lip at the top
             auto cowl = circleBounds (centre, cowlRadius);
             juce::ColourGradient tube (juce::Colour (0xff050505), centre, juce::Colour (0xff1d1e20), centre.translated (cowlRadius, 0.f), true);
@@ -285,7 +400,12 @@ public:
                     g.strokePath (*pocket, juce::PathStrokeType (juce::jmax (0.75f, size * 0.002f)));
                 }
             }
-        
+        }
+    }
+    
+    // everything printed on the dial, as bright as the dial lights are
+    void drawMarkings (juce::Graphics& g, float lit) const {
+        {
             // fine crosshair lines through the middle
             auto white = markings.withAlpha (lit);
             g.setColour (markings.withAlpha (0.5f * lit));
@@ -320,21 +440,9 @@ public:
             g.fillPath (fuelBlockLight);
             g.setColour (pocketFloor.interpolatedWith (juce::Colour (0xffe8741e), lit));
             g.fillPath (fuelBlockDark);
-        
-        });
-        
-        drawDrum (g, mono, drumIn, lit);
-        g.setColour (juce::Colour (0xff8a1a14).interpolatedWith (red, crankFlicker));
-        g.fillEllipse (circleBounds (tempDot, size * 0.009f));
-        drawLamps (g, mono, lampsOn, cranking > 0.f);
-        drawNeedle (g, rpm, lit);
-        drawGlass (g);
-        
-        if (fading)
-            g.endTransparencyLayer();
+        }
     }
     
-private:
     const juce::Colour faceCentre { 0xff232426 };
     const juce::Colour faceEdge { 0xff141516 };
     const juce::Colour markings { 0xffe9e3d2 };     // a bit yellowed
@@ -351,8 +459,10 @@ private:
     
     float size = 0.f, housingRadius = 0.f, cowlRadius = 0.f, dialRadius = 0.f;
     float time = 0.f, targetRpm = 0.f, needleRpm = 0.f, needleVelocity = 0.f;
+    float pixelScale = 1.f, settledAt = -1.f, lastPresence = 0.f;
+    bool leaving = false;
     bool hasStepped = false;
-    juce::Rectangle<float> area, drum;
+    juce::Rectangle<float> area, drum, dialArea, glassArea;
     juce::Point<float> centre, leftLamp, monoLamp, rightLamp, tempDot;
     juce::Path ticks, redBlock, hashes, subGauges, subMarks, fuelBlockLight, fuelBlockDark, leftPocket, rightPocket;
     juce::Font numeralFont { juce::FontOptions() }, smallFont { juce::FontOptions() }, drumFont { juce::FontOptions() };
@@ -360,7 +470,7 @@ private:
     std::vector<Speck> dust;
     std::vector<juce::Line<float>> scuffs;
     GlowLayer lampGlow { 2 };
-    CachedLayer housingLayer, dialLayer, glassLayer;
+    CachedLayer staticLayer { 2 }, shadowLayer, plasticLayer, dialLayer, glassLayer;
     melatonin::DropShadow housingShadow { juce::Colours::black.withAlpha (0.3f), 12 };
     juce::Image needleShadow;
     float needleShadowScale = 0.f;
@@ -370,6 +480,17 @@ private:
     static juce::Rectangle<float> circleBounds (juce::Point<float> c, float r) { return juce::Rectangle<float> (r * 2.f, r * 2.f).withCentre (c); }
     static float degrees (float d) { return juce::degreesToRadians (d); }
     static float smooth (float t) { return t * t * (3.f - 2.f * t); }
+    
+    // key-on before cranking (0.32 of the 3.2s start-up), and how long it actually takes now
+    static constexpr float keyOnSeconds = 0.32f * 3.2f, quickKeyOn = 0.15f;
+    
+    // how far through the 3.2s start-up we are, from how far through the quicker entrance
+    float startUpTime (float presence) const {
+        float seconds = presence * entranceSeconds();
+        if (seconds < quickKeyOn)
+            return 0.32f * seconds / quickKeyOn;
+        return juce::jmin (1.f, (seconds - quickKeyOn + keyOnSeconds) / 3.2f);
+    }
     
     // how bright a lamp is while the starter cranks: it sags in time with the starter's pull (the
     // same beat the needle shakes to) and drops out now and then, each lamp a little differently
@@ -561,7 +682,7 @@ private:
     // frame (re-blurring a turning shape every frame is what made it heavy). the offset stays the
     // same way round, down and to the right, as if the light's fixed above the dash
     void drawNeedleShadow (juce::Graphics& g, float angle, float length, float tail, float width, float point) {
-        float scale = g.getInternalContext().getPhysicalPixelScaleFactor();
+        float scale = pixelScale;   // the screen's own, so a zoom or a press doesn't blur it again
         float blurRadius = size * 0.012f, pad = blurRadius * 3.f;
         
         if (! needleShadow.isValid() || needleShadowScale != scale) {
@@ -595,7 +716,7 @@ private:
     
     // the glass: a soft glare across it, dust, a few fine scuffs
     void drawGlass (juce::Graphics& outer) {
-        glassLayer.draw (outer, area, 1, [&] (juce::Graphics& g) { drawGlassOnce (g); });
+        glassLayer.draw (outer, glassArea, 1, [&] (juce::Graphics& g) { drawGlassOnce (g); }, 1.f, pixelScale);
     }
     
     void drawGlassOnce (juce::Graphics& g) const {

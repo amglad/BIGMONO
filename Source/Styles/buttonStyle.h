@@ -86,43 +86,116 @@ private:
 // a picture of part of a style, drawn once and reused. for anything that doesn't change from
 // frame to frame (a dial face, a glass overlay, static glowing parts): draw() only calls drawFn
 // again when the key, the area or the screen scale changes, otherwise it just draws the stored
-// image, at the given opacity
+// image, at the given opacity.
+// - the picture is lined up with the screen's pixels, so laying it down is a straight copy (no
+//   resampling, which is slower and very slightly soft)
+// - give it pixelScale (from pixelScaleOf, taken before the style adds any zoom of its own) and
+//   a zoom animation or a press just draws the picture scaled, rather than redrawing it whenever
+//   the zoom crosses a step
+// - with more than one slot it keeps that many pictures (say, hovered and not), so going back
+//   to one it's already drawn costs nothing. prepare() draws one ahead of time without showing it
 class CachedLayer {
 public:
+    explicit CachedLayer (int numSlots = 1) : slots ((size_t) juce::jmax (1, numSlots)) {}
+    
     template <typename DrawFn>
-    void draw (juce::Graphics& g, juce::Rectangle<float> area, juce::int64 key, DrawFn&& drawFn, float opacity = 1.f) {
-        // whole and quarter steps, so a small animated scale (like a press) doesn't redraw every frame
-        float scale = juce::jmax (1.f, std::ceil (g.getInternalContext().getPhysicalPixelScaleFactor() * 4.f) / 4.f);
-        int w = juce::roundToInt (area.getWidth() * scale), h = juce::roundToInt (area.getHeight() * scale);
-        if (w <= 0 || h <= 0)
+    void draw (juce::Graphics& g, juce::Rectangle<float> area, juce::int64 key, DrawFn&& drawFn, float opacity = 1.f, float pixelScale = 0.f) {
+        if (opacity <= 0.f)
             return;
         
-        if (! image.isValid() || image.getWidth() != w || image.getHeight() != h || key != lastKey || area != lastArea || scale != lastScale) {
-            if (image.isValid() && image.getWidth() == w && image.getHeight() == h)
-                image.clear (image.getBounds());
-            else
-                image = juce::Image (juce::Image::ARGB, w, h, true);
-            
-            juce::Graphics lg (image);
-            lg.addTransform (juce::AffineTransform::translation (-area.getX(), -area.getY()).scaled (scale));
-            drawFn (lg);
-            lastKey = key;
-            lastArea = area;
-            lastScale = scale;
-        }
+        float scale = pixelScale > 0.f ? pixelScale : pixelScaleOf (g);
+        auto* slot = find (area, key, scale);
+        if (slot == nullptr)
+            slot = build (area, key, scale, drawFn);
+        if (slot == nullptr)
+            return;
         
+        slot->lastUsed = ++uses;
         g.setOpacity (opacity);
-        g.drawImageTransformed (image, juce::AffineTransform::scale (1.f / scale).translated (area.getX(), area.getY()));
+        g.drawImageTransformed (slot->image, juce::AffineTransform::scale (1.f / scale).translated (slot->snapped.getX(), slot->snapped.getY()));
         g.setOpacity (1.f);
     }
     
-    void reset() { image = {}; }
+    // draws the picture for a key now, without putting it on screen, if it isn't already stored
+    template <typename DrawFn>
+    void prepare (juce::Rectangle<float> area, juce::int64 key, float pixelScale, DrawFn&& drawFn) {
+        if (pixelScale > 0.f && find (area, key, pixelScale) == nullptr)
+            build (area, key, pixelScale, drawFn);
+    }
+    
+    bool has (juce::Rectangle<float> area, juce::int64 key, float pixelScale) { return find (area, key, pixelScale) != nullptr; }
+    
+    void reset() {
+        for (auto& slot : slots)
+            slot = {};
+    }
+    
+    // the screen's pixels per point, in whole and quarter steps (a small animated zoom, like a
+    // press, doesn't change it). take it at the start of paint, before adding any zoom
+    static float pixelScaleOf (juce::Graphics& g) {
+        return juce::jmax (1.f, std::ceil (g.getInternalContext().getPhysicalPixelScaleFactor() * 4.f) / 4.f);
+    }
+    
+    // the area grown out to whole screen pixels
+    static juce::Rectangle<float> snap (juce::Rectangle<float> area, float scale) {
+        float x = std::floor (area.getX() * scale) / scale, y = std::floor (area.getY() * scale) / scale;
+        float right = std::ceil (area.getRight() * scale) / scale, bottom = std::ceil (area.getBottom() * scale) / scale;
+        return { x, y, right - x, bottom - y };
+    }
     
 private:
-    juce::Image image;
-    juce::int64 lastKey = 0;
-    juce::Rectangle<float> lastArea;
-    float lastScale = 0.f;
+    struct Slot {
+        juce::Image image;
+        juce::int64 key = 0;
+        juce::Rectangle<float> area, snapped;
+        float scale = 0.f;
+        juce::uint64 lastUsed = 0;
+    };
+    std::vector<Slot> slots;
+    juce::uint64 uses = 0;
+    
+    Slot* find (juce::Rectangle<float> area, juce::int64 key, float scale) {
+        for (auto& slot : slots)
+            if (slot.image.isValid() && slot.key == key && slot.area == area && slot.scale == scale)
+                return &slot;
+        return nullptr;
+    }
+    
+    template <typename DrawFn>
+    Slot* build (juce::Rectangle<float> area, juce::int64 key, float scale, DrawFn&& drawFn) {
+        auto snapped = snap (area, scale);
+        int w = juce::roundToInt (snapped.getWidth() * scale), h = juce::roundToInt (snapped.getHeight() * scale);
+        if (w <= 0 || h <= 0)
+            return nullptr;
+        
+        // pictures for another size are no use any more
+        for (auto& slot : slots)
+            if (slot.area != area || slot.scale != scale)
+                slot = {};
+        
+        // the empty slot or the one used longest ago
+        auto* slot = &slots.front();
+        for (auto& s : slots)
+            if (s.lastUsed < slot->lastUsed)
+                slot = &s;
+        
+        if (slot->image.isValid() && slot->image.getWidth() == w && slot->image.getHeight() == h)
+            slot->image.clear (slot->image.getBounds());
+        else
+            slot->image = juce::Image (juce::Image::ARGB, w, h, true);
+        
+        {
+            juce::Graphics lg (slot->image);
+            lg.addTransform (juce::AffineTransform::translation (-snapped.getX(), -snapped.getY()).scaled (scale));
+            drawFn (lg);
+        }
+        slot->key = key;
+        slot->area = area;
+        slot->snapped = snapped;
+        slot->scale = scale;
+        slot->lastUsed = ++uses;
+        return slot;
+    }
 };
 
 /* ============================================================================== */

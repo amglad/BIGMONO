@@ -65,6 +65,11 @@ public:
     juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::neon; }
     
     void resized (juce::Rectangle<float> bounds) override {
+        // it's told its size again every time it's switched to: if that hasn't changed, the sign
+        // drawn last time is still good, so coming back to it doesn't have to light it all again
+        if (bounds == area && size > 0.f)
+            return;
+        
         area = bounds;
         size = bounds.getWidth();
         centre = bounds.getCentre();
@@ -82,8 +87,14 @@ public:
         stereoWord = place (stereoShape);
         monoWord = place (monoShape);
         
+        boardBounds = juce::Rectangle<float> (radius * 2.f, radius * 2.f).withCentre (centre);
+        boardPath.clear();
+        boardPath.addEllipse (boardBounds);
+        
         spriteScale = 0.f;
-        still.reset();
+        backdrop.reset();
+        sign.reset();
+        glow = {};
     }
     
     void paint (juce::Graphics& g, float presence, float mono, bool isOver, bool isDown) override {
@@ -117,76 +128,52 @@ public:
         lit.stereo = (switchingToMono ? outgoing : incoming) * stutter (5);
         lit.mono = (switchingToMono ? incoming : outgoing) * stutter (6);
         
+        // the screen's own resolution, before the press below: everything stored is kept at this,
+        // so pressing just draws it scaled rather than lighting it all again
+        pixelScale = CachedLayer::pixelScaleOf (g);
+        
         juce::Graphics::ScopedSaveState state (g);
         if (isDown)
             g.addTransform (juce::AffineTransform::scale (0.97f, 0.97f, centre.x, centre.y));
         
-        auto boardBounds = juce::Rectangle<float> (radius * 2.f, radius * 2.f).withCentre (centre);
-        juce::Path boardPath;
-        boardPath.addEllipse (boardBounds);
+        if (spriteScale != pixelScale)
+            makeSprites (pixelScale);
         
-        float scale = juce::jmax (1.f, std::ceil (g.getInternalContext().getPhysicalPixelScaleFactor() * 4.f) / 4.f);
-        if (spriteScale != scale)
-            makeSprites (scale);
+        // the board, the dark glass and every tube but the two words (bloom, halo and the tubes
+        // sharp on top), as one stored picture that the hum just dims. once the sign's settled
+        // it's kept (hovered and not, the other drawn ahead of time a moment after it settles);
+        // while tubes strike or stutter it changes from frame to frame, so it's drawn straight onto
+        // the screen rather than into a picture first
+        bool settled = board >= 1.f && lit.outer >= 1.f && lit.inner >= 1.f && lit.name >= 1.f && lit.stars >= 1.f && lit.swash >= 1.f;
+        auto layerArea = boardBounds.expanded (2.f);
+        if (settled) {
+            sign.draw (g, layerArea, isOver ? 1 : 0, [&] (juce::Graphics& sg) { drawFrame (sg, board, lit, hover); }, hum, pixelScale);
+            
+            if (presence < 1.f || settledAt < 0.f)
+                settledAt = time;
+            if (time - settledAt > 0.6f) {
+                float otherHover = isOver ? 0.94f : 1.f;
+                sign.prepare (layerArea, isOver ? 0 : 1, pixelScale, [&] (juce::Graphics& sg) { drawFrame (sg, board, lit, otherHover); });
+            }
+        }
+        else {
+            settledAt = -1.f;
+            drawFrame (g, board, lit, hover, hum);
+        }
         
-        // the whole sign, at a given brightness for the lit tubes
-        auto drawSign = [&] (juce::Graphics& sg, float glow) {
-            // the board and the unlit glass of every tube, drawn once
-            backdrop.draw (sg, area, GlowLayer::keyFor ({ board }), [&] (juce::Graphics& bg) {
-                // dark backing board, a bit of purple in it, with a soft edge
-                juce::ColourGradient backing (backingCentre.withAlpha (board), centre, backingEdge.withAlpha (board),
-                                              centre.translated (radius, 0.f), true);
-                bg.setGradientFill (backing);
-                bg.fillEllipse (boardBounds);
-                
-                glass (bg, outerRing, pink, outerWidth(), board);
-                glass (bg, innerRing, ice, innerWidth(), board);
-                glassFill (bg, name, yellow, board);
-                glass (bg, stars, yellow, starWidth(), board);
-                glass (bg, swash, yellow, swashWidth(), board);
-                glassFill (bg, stereoWord, blue, board);
-                glassFill (bg, monoWord, pink, board);
-            });
-            
-            juce::Graphics::ScopedSaveState clip (sg);
-            sg.reduceClipRegion (boardPath);
-            
-            // the tubes that are always on: a wide soft bloom, a tighter halo, then the tubes
-            // sharp on top, only redrawn while they strike or stutter or the hover changes
-            auto drawFrame = [&] (juce::Graphics& tg, bool forGlow) {
-                lightUp (tg, outerRing, pink, outerWidth(), lit.outer * hover, forGlow);
-                lightUp (tg, innerRing, ice, innerWidth(), lit.inner * hover, forGlow);
-                lightUpFill (tg, name, yellow, lit.name * hover, forGlow);
-                lightUp (tg, stars, yellow, starWidth(), lit.stars * hover, forGlow);
-                lightUp (tg, swash, yellow, swashWidth(), lit.swash * hover, forGlow);
-            };
-            auto key = GlowLayer::keyFor ({ lit.outer, lit.inner, lit.name, lit.stars, lit.swash, hover });
-            bloom.draw (sg, area, size * 0.07f, [&] (juce::Graphics& tg) { drawFrame (tg, true); }, false, key, 0.4f * glow);
-            halo.draw (sg, area, size * 0.018f, [&] (juce::Graphics& tg) { drawFrame (tg, false); }, false, key, 0.75f * glow);
-            tubes.draw (sg, area, key, [&] (juce::Graphics& tg) { drawFrame (tg, false); }, glow);
-            
-            // the words are each lit once, glow and all, into their own picture, then just faded
+        // the words are each lit once, glow and all, into their own picture, then just faded
+        {
+            juce::Graphics::ScopedSaveState clip (g);
+            g.reduceClipRegion (boardPath);
             auto drawSprite = [&] (const Sprite& sprite, float amount) {
                 if (amount <= 0.f)
                     return;
-                sg.setOpacity (juce::jmin (1.f, amount * hover * glow));
-                sg.drawImageTransformed (sprite.image, juce::AffineTransform::scale (1.f / spriteScale).translated (sprite.origin));
-                sg.setOpacity (1.f);
+                g.setOpacity (juce::jmin (1.f, amount * hover * hum));
+                g.drawImageTransformed (sprite.image, juce::AffineTransform::scale (1.f / spriteScale).translated (sprite.origin));
+                g.setOpacity (1.f);
             };
             drawSprite (stereoSprite, lit.stereo);
             drawSprite (monoSprite, lit.mono);
-        };
-        
-        // while nothing's switching, the whole sign is one stored picture (redrawn only when a tube
-        // strikes, stutters or the hover changes) and the hum just dims it. while the words are
-        // switching it's drawn live, which only fades the words' pictures: nothing gets re-blurred
-        bool switching = mono > 0.f && mono < 1.f;
-        if (switching) {
-            drawSign (g, hum);
-        }
-        else {
-            auto key = GlowLayer::keyFor ({ board, hover, lit.outer, lit.inner, lit.name, lit.stars, lit.swash, lit.stereo, lit.mono });
-            still.draw (g, area, key, [&] (juce::Graphics& sg) { drawSign (sg, 1.f); }, hum);
         }
         
         // the board's rim catches a little of the light
@@ -206,11 +193,12 @@ private:
         float outer = 0.f, inner = 0.f, name = 0.f, stars = 0.f, swash = 0.f, stereo = 0.f, mono = 0.f;
     };
     
-    float size = 0.f, radius = 0.f, unit = 1.f;
-    float time = 0.f, lastMono = 0.f;
+    float size = 0.f, radius = 0.f, unit = 1.f, pixelScale = 1.f;
+    float time = 0.f, lastMono = 0.f, settledAt = -1.f;
     bool switchingToMono = true;
-    juce::Rectangle<float> area;
+    juce::Rectangle<float> area, boardBounds;
     juce::Point<float> centre;
+    juce::Path boardPath;
     
     // the sign's parts in sign units, then placed on the button
     juce::Path outerRingShape, innerRingShape, nameShape, starsShape, swashShape, stereoShape, monoShape;
@@ -222,13 +210,19 @@ private:
     float starWidth() const { return 2.f * unit; }
     float swashWidth() const { return 3.5f * unit; }
     
-    GlowLayer bloom { 1 }, halo { 1 };
-    CachedLayer backdrop, tubes;   // the board and unlit glass, and the lit frame drawn sharp
+    CachedLayer backdrop;           // the board and the unlit glass
+    CachedLayer sign { 2 };         // the settled sign without the words, hovered and not
+    
+    // the glow, worked out at half the screen's resolution (a blur looks the same either way):
+    // the wide bloom and the tight halo, laid one over the other into a single picture, so the
+    // screen takes one soft layer
+    juce::Image bloomSource, haloSource, glow;
+    juce::int64 glowKey = -1;
+    melatonin::CachedBlur bloomBlur { 2 }, haloBlur { 2 };
     
     // a lit picture of one word with its bloom and halo baked in, drawn once and then only faded
     struct Sprite { juce::Image image; juce::Point<float> origin; };
     Sprite stereoSprite, monoSprite;
-    CachedLayer still;   // the whole sign, while nothing is switching
     float spriteScale = 0.f;
     
     static juce::PathStrokeType rounded (float width) {
@@ -252,9 +246,11 @@ private:
     }
     
     // a tube lit up. forGlow also lays a wide, soft stroke under it, so the blur has more light to spread
-    void lightUp (juce::Graphics& g, const juce::Path& p, juce::Colour c, float width, float amount, bool forGlow) const {
+    // (dim fades the whole tube, for when it's drawn straight onto the screen)
+    void lightUp (juce::Graphics& g, const juce::Path& p, juce::Colour c, float width, float amount, bool forGlow, float dim = 1.f) const {
         if (amount <= 0.f)
             return;
+        amount *= dim;
         if (forGlow) {
             g.setColour (c.withAlpha (0.55f * amount));
             g.strokePath (p, rounded (width * 2.6f));
@@ -266,9 +262,10 @@ private:
         g.strokePath (p, rounded (width * 0.45f));
     }
     
-    void lightUpFill (juce::Graphics& g, const juce::Path& p, juce::Colour c, float amount, bool forGlow) const {
+    void lightUpFill (juce::Graphics& g, const juce::Path& p, juce::Colour c, float amount, bool forGlow, float dim = 1.f) const {
         if (amount <= 0.f)
             return;
+        amount *= dim;
         if (forGlow) {
             g.setColour (c.withAlpha (0.55f * amount));
             g.strokePath (p, rounded (2.5f * unit));
@@ -277,10 +274,100 @@ private:
         g.fillPath (p);
     }
     
+    // the sign without the words: board, dark glass, then the lit tubes' bloom (wide, 0.4), halo
+    // (tight, 0.75) and the tubes sharp on top
+    // (hum dims it all, for when it's drawn straight onto the screen)
+    void drawFrame (juce::Graphics& g, float board, const Lit& lit, float hover, float hum = 1.f) {
+        backdrop.draw (g, area, GlowLayer::keyFor ({ board }), [&] (juce::Graphics& bg) {
+            // dark backing board, a bit of purple in it, with a soft edge
+            juce::ColourGradient backing (backingCentre.withAlpha (board), centre, backingEdge.withAlpha (board),
+                                          centre.translated (radius, 0.f), true);
+            bg.setGradientFill (backing);
+            bg.fillEllipse (boardBounds);
+            
+            glass (bg, outerRing, pink, outerWidth(), board);
+            glass (bg, innerRing, ice, innerWidth(), board);
+            glassFill (bg, name, yellow, board);
+            glass (bg, stars, yellow, starWidth(), board);
+            glass (bg, swash, yellow, swashWidth(), board);
+            glassFill (bg, stereoWord, blue, board);
+            glassFill (bg, monoWord, pink, board);
+        }, hum, pixelScale);
+        
+        juce::Graphics::ScopedSaveState clip (g);
+        g.reduceClipRegion (boardPath);
+        
+        auto tubes = [&] (juce::Graphics& tg, bool forGlow, float dim) {
+            lightUp (tg, outerRing, pink, outerWidth(), lit.outer * hover, forGlow, dim);
+            lightUp (tg, innerRing, ice, innerWidth(), lit.inner * hover, forGlow, dim);
+            lightUpFill (tg, name, yellow, lit.name * hover, forGlow, dim);
+            lightUp (tg, stars, yellow, starWidth(), lit.stars * hover, forGlow, dim);
+            lightUp (tg, swash, yellow, swashWidth(), lit.swash * hover, forGlow, dim);
+        };
+        auto key = GlowLayer::keyFor ({ hover, lit.outer, lit.inner, lit.name, lit.stars, lit.swash });
+        if (lit.outer > 0.f || lit.inner > 0.f || lit.name > 0.f || lit.stars > 0.f || lit.swash > 0.f)   // nothing lit, no glow
+            drawGlow (g, [&] (juce::Graphics& tg, bool forGlow) { tubes (tg, forGlow, 1.f); }, key, hum);
+        tubes (g, false, hum);
+    }
+    
+    template <typename DrawFn>
+    void drawGlow (juce::Graphics& g, DrawFn&& tubes, juce::int64 key, float opacity) {
+        float scale = 0.5f * pixelScale;
+        auto glowArea = CachedLayer::snap (area, scale);
+        int w = juce::roundToInt (glowArea.getWidth() * scale), h = juce::roundToInt (glowArea.getHeight() * scale);
+        if (w <= 0 || h <= 0)
+            return;
+        
+        if (! glow.isValid() || glow.getWidth() != w || glow.getHeight() != h) {
+            bloomSource = juce::Image (juce::Image::ARGB, w, h, true);
+            haloSource = juce::Image (juce::Image::ARGB, w, h, true);
+            glow = juce::Image (juce::Image::ARGB, w, h, true);
+            glowKey = -1;
+        }
+        
+        // only worked out again when a tube's brightness changes
+        if (key != glowKey) {
+            glowKey = key;
+            makeGlow (glowArea, scale, tubes);
+        }
+        
+        g.setOpacity (opacity);
+        g.drawImageTransformed (glow, juce::AffineTransform::scale (1.f / scale).translated (glowArea.getX(), glowArea.getY()));
+        g.setOpacity (1.f);
+    }
+    
+    template <typename DrawFn>
+    void makeGlow (juce::Rectangle<float> glowArea, float scale, DrawFn&& tubes) {
+        auto source = [&] (juce::Image& image, bool forGlow) {
+            image.clear (image.getBounds());
+            juce::Graphics lg (image);
+            lg.addTransform (juce::AffineTransform::translation (-glowArea.getX(), -glowArea.getY()).scaled (scale));
+            tubes (lg, forGlow);
+        };
+        source (bloomSource, true);
+        source (haloSource, false);
+        bloomBlur.setRadius ((size_t) juce::jmax (1, juce::roundToInt (size * 0.07f * scale)));
+        haloBlur.setRadius ((size_t) juce::jmax (1, juce::roundToInt (size * 0.018f * scale)));
+        bloomBlur.update (bloomSource);
+        haloBlur.update (haloSource);
+        
+        // the halo laid over the bloom here comes out the same as laying them on the sign one
+        // after the other, but it's only one picture to scale up
+        glow.clear (glow.getBounds());
+        {
+            juce::Graphics lg (glow);
+            lg.setOpacity (0.4f);
+            lg.drawImageAt (bloomBlur.render(), 0, 0);
+            lg.setOpacity (0.75f);
+            lg.drawImageAt (haloBlur.render(), 0, 0);
+        }
+    }
+    
     // bloom (wide, 0.4), halo (tight, 0.75) and the sharp tube, the same mix the frame gets
     template <typename DrawFn>
     Sprite litSprite (juce::Rectangle<float> bounds, float scale, DrawFn&& draw) const {
-        auto b = bounds.expanded (size * 0.07f * 1.3f);   // enough for the wide blur to fade out
+        // enough for the wide blur to fade out, lined up with the screen's pixels
+        auto b = CachedLayer::snap (bounds.expanded (size * 0.07f * 1.3f), scale);
         int w = juce::jmax (1, juce::roundToInt (b.getWidth() * scale)), h = juce::jmax (1, juce::roundToInt (b.getHeight() * scale));
         auto layer = [&] (bool forGlow) {
             juce::Image image (juce::Image::ARGB, w, h, true);

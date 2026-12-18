@@ -48,6 +48,15 @@ public:
     juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::scope; }
     
     void resized (juce::Rectangle<float> bounds) override {
+        // it's told its size again every time it's switched to: if that hasn't changed, the bezel
+        // and glass drawn last time are still good, and only the old trace needs wiping
+        if (bounds == area && size > 0.f) {
+            std::fill (energy.begin(), energy.end(), 0.f);
+            hasLastPoint = false;
+            energyEmpty = true;
+            return;
+        }
+        
         area = bounds;
         size = bounds.getWidth();
         centre = bounds.getCentre();
@@ -91,6 +100,10 @@ public:
         f.mono = mono;
         f.intensity = (isOver ? 1.f : 0.88f) * (0.97f + 0.03f * std::sin (time * 9.3f));
         
+        // the screen's own resolution, before the zoom below: the bezel, the glass and the trace are
+        // all kept at this, so the zoom (and a press) just draws them scaled
+        pixelScale = CachedLayer::pixelScaleOf (g);
+        
         juce::Graphics::ScopedSaveState state (g);
         float grow = (0.9f + 0.1f * easeOutBack (f.bezel)) * (isDown ? 0.98f : 1.f);
         g.addTransform (juce::AffineTransform::scale (grow, grow, centre.x, centre.y));
@@ -103,7 +116,7 @@ public:
         // rather than redrawing it)
         Frame settled = f;
         settled.glass = settled.graticule = 1.f;
-        chassis.draw (g, area, 1, [&] (juce::Graphics& lg) { drawChassis (lg, settled); });
+        chassis.draw (g, area, 1, [&] (juce::Graphics& lg) { drawChassis (lg, settled); }, 1.f, pixelScale);
         if (f.glass < 1.f) {
             g.setColour (juce::Colours::black.withAlpha (0.6f * (1.f - f.glass)));
             g.fillEllipse (screen);
@@ -112,7 +125,7 @@ public:
         drawTrace (g, f);
         
         // graticule, grain, vignette, the dome and the bezel's shadow on top of the trace
-        glass.draw (g, circle (centre, innerRadius + 1.f), 1, [&] (juce::Graphics& lg) { drawGlass (lg, settled); }, f.graticule);
+        glass.draw (g, circle (centre, innerRadius + 1.f), 1, [&] (juce::Graphics& lg) { drawGlass (lg, settled); }, f.graticule, pixelScale);
         
         if (fading)
             g.endTransparencyLayer();
@@ -132,6 +145,7 @@ private:
     
     static constexpr int maxSamples = 4096;   // most samples drawn in one frame
     
+    float pixelScale = 1.f;
     float size = 0.f, bezelRadius = 0.f, innerRadius = 0.f, screenRadius = 0.f, division = 0.f;
     float time = 0.f, unpainted = 0.f, synthPhase = 0.f;
     float stalledFor = 0.f, live = 0.f, envelope = 0.f;
@@ -148,7 +162,7 @@ private:
     int energyWidth = 0, energyHeight = 0;
     float energyScale = 0.f;
     juce::Point<float> lastPoint;
-    bool hasLastPoint = false;
+    bool hasLastPoint = false, energyEmpty = true;
     juce::Image trace, glowSource, glowSum;
     std::vector<int> columnIndex, columnWeight;
     melatonin::CachedBlur bloomBlur { 2 }, hazeBlur { 8 };
@@ -258,8 +272,7 @@ private:
         // the face is worked out at the screen's own resolution, so laying it down is a straight
         // copy rather than a resample, up to 768 pixels across (past that, the window's so big a
         // slightly softer beam doesn't show)
-        float physical = g.getInternalContext().getPhysicalPixelScaleFactor();
-        float scale = juce::jmin (juce::jmax (1.f, physical), 768.f / screen.getWidth());
+        float scale = juce::jmin (pixelScale, 768.f / screen.getWidth());
         int w = juce::roundToInt (screen.getWidth() * scale), h = juce::roundToInt (screen.getHeight() * scale);
         if (w <= 0 || h <= 0)
             return;
@@ -273,14 +286,24 @@ private:
             glowSource = juce::Image (juce::Image::ARGB, juce::jmax (1, w / 2), juce::jmax (1, h / 2), true);
             glowSum = juce::Image (juce::Image::ARGB, glowSource.getWidth(), glowSource.getHeight(), true);
             hasLastPoint = false;
+            energyEmpty = true;
         }
         
-        if (f.beam > 0.f)
+        if (f.beam > 0.f) {
             depositBeam (f, elapsed, scale);
-        else
+            energyEmpty = false;
+        }
+        else {
             hasLastPoint = false;
+        }
         
-        fadeAndColour (elapsed, f.intensity);
+        // nothing on the face at all (it's warming up, or the beam's off): nothing to draw
+        if (energyEmpty)
+            return;
+        if (! fadeAndColour (elapsed, f.intensity)) {
+            energyEmpty = true;
+            return;
+        }
         
         // glow: the trace at half size, blurred tight for the bloom and wide for the haze, then
         // the two added into one picture so the screen only takes one soft layer and the sharp trace
@@ -295,7 +318,9 @@ private:
         
         // the trace, its glow and the round edge are all in the one picture now, so it goes
         // down in one go with no clipping
-        g.drawImageTransformed (trace, juce::AffineTransform::scale (1.f / scale).translated (screen.getX(), screen.getY()));
+        // lined up with the screen's pixels, so when it's at full resolution it's a straight copy
+        auto origin = CachedLayer::snap (screen, pixelScale).getPosition();
+        g.drawImageTransformed (trace, juce::AffineTransform::scale (1.f / scale).translated (origin));
     }
     
     // the per-pixel passes below work on packed 0xAARRGGBB words (premultiplied, the way JUCE
@@ -542,7 +567,9 @@ private:
     // fade the energy (the phosphor's persistence, about a tenth of a second) and turn it into
     // colour: a soft curve so faint haze still shows, green going towards white where it piles up.
     // only the round face is worked on; the corners outside it are never shown
-    void fadeAndColour (float elapsed, float intensity) {
+    // says whether anything's left on the face
+    bool fadeAndColour (float elapsed, float intensity) {
+        bool any = false;
         const float fade = std::exp (-elapsed / 0.045f);
         const float pr = phosphor.getFloatRed() * 255.f, pg = phosphor.getFloatGreen() * 255.f, pb = phosphor.getFloatBlue() * 255.f;
         const float dr = hot.getFloatRed() * 255.f - pr, dg = hot.getFloatGreen() * 255.f - pg, db = hot.getFloatBlue() * 255.f - pb;
@@ -562,6 +589,7 @@ private:
                     continue;
                 }
                 row[x] = e;
+                any = true;
                 
                 const float s = std::sqrt (e);
                 const float alpha = intensity * s / (s + 0.15f);
@@ -571,6 +599,7 @@ private:
                                 (juce::uint32) (alpha * (pg + dg * t)), (juce::uint32) (alpha * (pb + db * t)));
             }
         }
+        return any;
     }
     
     void drawGlass (juce::Graphics& g, const Frame& f) {

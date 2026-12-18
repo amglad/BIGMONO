@@ -21,18 +21,29 @@
 // the hour and minute hands are L and R: for mono the minute hand swings over onto the
 // hour hand, so the two read as one, and the word under 12 flips from STEREO to MONO.
 // comes in with the case growing in, the markers ticking on round the face and the hands
-// sweeping from 12 to the time. the face is drawn once, and each hand's shadow is blurred
-// once and just turned with it
+// sweeping from 12 to the time, each the short way round (and back to 12 the same way when it
+// leaves). the face is drawn once (once more for the hovered look), and each hand's shadow is
+// blurred once and just turned with it
 class RailwayClockStyle : public ButtonStyle {
 public:
     RailwayClockStyle() = default;
     
     bool isAmbient() const override { return true; }
     float entranceSeconds() const override { return 0.8f; }
+    void advance (float seconds) override { time += seconds; }
     
     juce::Colour backgroundColour() const override { return BIGMONO::Colours::StyleBackgrounds::railwayClock; }
     
     void resized (juce::Rectangle<float> bounds) override {
+        // (it's told this as it comes in, so it's never leaving at that point)
+        leaving = false;
+        lastPresence = 0.f;
+        
+        // it's told its size again every time it's switched to: if that hasn't changed, the face
+        // and the shadows drawn last time are still good
+        if (bounds == area && size > 0.f)
+            return;
+        
         area = bounds;
         size = bounds.getWidth();
         centre = bounds.getCentre();
@@ -54,6 +65,11 @@ public:
         
         caseShadow.setRadius (size * 0.05f).setOffset (0.f, size * 0.012f);
         
+        // all 60 markers in one shape, for once they've all ticked on
+        allMarks.clear();
+        for (int i = 0; i < 60; ++i)
+            allMarks.addPath (marker (i), markerPlace (i));
+        
         face.reset();
         glass.reset();
         for (auto& s : shadows)
@@ -64,15 +80,40 @@ public:
         if (presence <= 0.f)
             return;
         
+        if (presence >= 1.f)
+            leaving = false;
+        else if (presence < lastPresence)
+            leaving = true;
+        else if (presence > lastPresence)
+            leaving = false;
+        lastPresence = presence;
+        
         float caseIn = stage (presence, 0.f, 0.35f);
         float marks = stage (presence, 0.15f, 0.6f);
-        float handsIn = easeOutBack (stage (presence, 0.4f, 0.85f));
+        float handsT = stage (presence, 0.4f, 0.85f);
+        float handsIn = easeOutBack (handsT);
         float secondIn = stage (presence, 0.7f, 1.f);
         float label = stage (presence, 0.55f, 0.9f);
         float merge = easeOut (mono);
         
+        // leaving has its own, calmer version rather than the entrance backwards: the word fades,
+        // the hands glide back to 12 the short way (eased, no overshoot) while the markers tick
+        // off, then the case shrinks away
+        if (leaving) {
+            float out = 1.f - presence;
+            label = 1.f - stage (out, 0.f, 0.35f);
+            secondIn = 1.f - smooth (stage (out, 0.f, 0.45f));
+            handsT = handsIn = 1.f - smooth (stage (out, 0.f, 0.55f));
+            marks = 1.f - stage (out, 0.2f, 0.7f);
+            caseIn = 1.f - stage (out, 0.55f, 1.f);
+        }
+        
+        // the screen's own resolution, before the zoom below: the face is stored at this, so the
+        // zoom (and a press) just draws it scaled rather than drawing it again
+        pixelScale = CachedLayer::pixelScaleOf (g);
+        
         juce::Graphics::ScopedSaveState state (g);
-        float grow = 0.85f + 0.15f * easeOutBack (caseIn);
+        float grow = 0.85f + 0.15f * (leaving ? smooth (caseIn) : easeOutBack (caseIn));
         if (isDown)
             grow *= 0.98f;
         g.addTransform (juce::AffineTransform::scale (grow, grow, centre.x, centre.y));
@@ -81,7 +122,17 @@ public:
         if (fading)
             g.beginTransparencyLayer (caseIn);
         
-        face.draw (g, area, GlowLayer::keyFor ({ marks, isOver ? 1.f : 0.f }), [&] (juce::Graphics& lg) { drawFace (lg, marks, isOver); });
+        // the case and face are a stored picture, hovered or not (the other one's drawn ahead of
+        // time once it's settled, so moving onto it doesn't stall). the markers go on top: just
+        // filled shapes, so they can tick on without redrawing the face
+        face.draw (g, area, isOver ? 1 : 0, [&] (juce::Graphics& lg) { drawFace (lg, isOver); }, 1.f, pixelScale);
+        if (presence < 1.f)
+            settledAt = -1.f;
+        else if (settledAt < 0.f)
+            settledAt = time;
+        if (settledAt >= 0.f && time - settledAt > 0.6f)
+            face.prepare (area, isOver ? 0 : 1, pixelScale, [&] (juce::Graphics& lg) { drawFace (lg, ! isOver); });
+        drawMarks (g, marks);
         drawLabel (g, label, merge);
         
         // where the hands are now, from the clock on this computer
@@ -100,17 +151,23 @@ public:
         float toHour = std::remainder (hourAngle - minuteAngle, twoPi);
         minuteAngle += toHour * merge;
         
-        drawHand (g, 0, hourHand, hourAngle * handsIn, juce::Colour (0xff141414), size * 0.008f, handsIn > 0.f ? 1.f : 0.f);
-        drawHand (g, 1, minuteHand, minuteAngle * handsIn, juce::Colour (0xff141414), size * 0.011f, handsIn > 0.f ? 1.f : 0.f);
+        // coming in, each hand sets off from 12 and takes the short way round to the time (and
+        // back the same way leaving), so none of them ever turns more than half way round
+        hourAngle = fromNoon (0, hourAngle, handsT) * handsIn;
+        minuteAngle = fromNoon (1, minuteAngle, handsT) * handsIn;
+        secondAngle = fromNoon (2, secondAngle, secondIn) * secondIn;
+        
+        drawHand (g, 0, hourHand, hourAngle, juce::Colour (0xff141414), size * 0.008f, handsIn > 0.f ? 1.f : 0.f);
+        drawHand (g, 1, minuteHand, minuteAngle, juce::Colour (0xff141414), size * 0.011f, handsIn > 0.f ? 1.f : 0.f);
         
         g.setColour (juce::Colour (0xff141414));
         if (handsIn > 0.f)
             g.fillEllipse (circle (centre, 0.06f * faceRadius));
         
-        drawHand (g, 2, secondHand, secondAngle * secondIn, red, size * 0.016f, secondIn);
+        drawHand (g, 2, secondHand, secondAngle, red, size * 0.016f, secondIn);
         
         // dome of the glass over everything
-        glass.draw (g, circle (centre, faceRadius + 1.f), 1, [&] (juce::Graphics& lg) { drawGlass (lg); });
+        glass.draw (g, circle (centre, faceRadius + 1.f), 1, [&] (juce::Graphics& lg) { drawGlass (lg); }, 1.f, pixelScale);
         
         if (fading)
             g.endTransparencyLayer();
@@ -120,18 +177,22 @@ private:
     const juce::Colour red { 0xffd62218 };
     static constexpr float sweepSeconds = 59.f;   // once round, then a pause at 12
     
-    float size = 0.f, caseRadius = 0.f, faceRadius = 0.f, labelHeight = 0.f;
+    float size = 0.f, caseRadius = 0.f, faceRadius = 0.f, labelHeight = 0.f, pixelScale = 1.f;
+    float time = 0.f, settledAt = -1.f, lastPresence = 0.f;
+    bool leaving = false;
+    std::array<float, 3> handAngles {};   // each hand's angle from 12, followed from frame to frame
     juce::Rectangle<float> area, labelClip;
     juce::Point<float> centre;
-    juce::Path hourHand, minuteHand, secondHand, stereoText, monoText;
+    juce::Path hourHand, minuteHand, secondHand, stereoText, monoText, allMarks;
     
-    CachedLayer face, glass;
+    CachedLayer face { 2 }, glass;
     melatonin::DropShadow caseShadow { juce::Colours::black.withAlpha (0.35f), 14 };
     
     // each hand's shadow, blurred once pointing at 12
     struct Sprite { juce::Image image; float scale = 0.f; juce::Point<float> origin; };
     std::array<Sprite, 3> shadows;
     
+    static float smooth (float t) { return t * t * (3.f - 2.f * t); }
     static juce::Rectangle<float> circle (juce::Point<float> c, float r) { return juce::Rectangle<float> (r * 2.f, r * 2.f).withCentre (c); }
     
     // a straight tapered bar about the centre, pointing up, from `tail` (below) to `tip` (above)
@@ -145,7 +206,19 @@ private:
         return p;
     }
     
-    void drawFace (juce::Graphics& g, float marks, bool isOver) {
+    // how far round from 12 a hand is drawn, given where it really is: the short way, either
+    // side of 12. while it's on its way in or out (0 < t < 1) it keeps going round the same way it
+    // set off, even if the time moves it past 6 o'clock, and it never jumps as the time wraps past 12
+    float fromNoon (int index, float angle, float t) {
+        const float twoPi = juce::MathConstants<float>::twoPi;
+        auto& shown = handAngles[(size_t) index];
+        shown += std::remainder (angle - shown, twoPi);
+        if (t <= 0.f || t >= 1.f)
+            shown = std::remainder (shown, twoPi);
+        return shown;
+    }
+    
+    void drawFace (juce::Graphics& g, bool isOver) {
         // case: a satin black ring with a soft shadow under it
         juce::Path rim;
         rim.addEllipse (circle (centre, caseRadius));
@@ -165,18 +238,34 @@ private:
         g.setGradientFill (paper);
         g.fillEllipse (circle (centre, faceRadius));
         
-        // markers tick on round the face, starting at 12
-        g.setColour (juce::Colour (0xff141414));
+    }
+    
+    // plain bar markers, an hour one every five
+    juce::Path marker (int i) const {
         float r = faceRadius;
+        bool hour = i % 5 == 0;
+        auto mark = hour ? juce::Rectangle<float> (0.07f * r, 0.24f * r).withCentre ({ 0.f, -0.82f * r })
+                         : juce::Rectangle<float> (0.024f * r, 0.075f * r).withCentre ({ 0.f, -0.905f * r });
+        juce::Path p;
+        p.addRectangle (mark);
+        return p;
+    }
+    
+    juce::AffineTransform markerPlace (int i) const {
+        return juce::AffineTransform::rotation (juce::MathConstants<float>::twoPi * (float) i / 60.f).translated (centre);
+    }
+    
+    // markers tick on round the face, starting at 12
+    void drawMarks (juce::Graphics& g, float marks) const {
+        g.setColour (juce::Colour (0xff141414));
+        if (marks >= 1.f) {
+            g.fillPath (allMarks);
+            return;
+        }
         for (int i = 0; i < 60; ++i) {
             if ((float) i / 60.f >= marks)
                 break;
-            bool hour = i % 5 == 0;
-            auto mark = hour ? juce::Rectangle<float> (0.07f * r, 0.24f * r).withCentre ({ 0.f, -0.82f * r })
-                             : juce::Rectangle<float> (0.024f * r, 0.075f * r).withCentre ({ 0.f, -0.905f * r });
-            juce::Path p;
-            p.addRectangle (mark);
-            g.fillPath (p, juce::AffineTransform::rotation (juce::MathConstants<float>::twoPi * (float) i / 60.f).translated (centre));
+            g.fillPath (marker (i), markerPlace (i));
         }
     }
     
@@ -201,7 +290,7 @@ private:
             return;
         
         auto& sprite = shadows[(size_t) index];
-        float scale = juce::jmax (1.f, std::ceil (g.getInternalContext().getPhysicalPixelScaleFactor() * 4.f) / 4.f);
+        float scale = pixelScale;   // the screen's own, so the zoom or a press doesn't blur it again
         if (! sprite.image.isValid() || sprite.scale != scale)
             makeShadow (sprite, hand, scale);
         
