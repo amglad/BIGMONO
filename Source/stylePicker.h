@@ -250,15 +250,19 @@ private:
         preview.image = juce::Image (juce::Image::ARGB, pixels, pixels, true);
         style.resized ({ 0.f, 0.f, side, side });
         
-        // drawn twice: a style that keeps its own state (where the needle is, which picture's
-        // drawn, which way it spun) sees the very end of its entrance first and settles there,
-        // then the finished look is drawn clean
+        // drawn more than once: a style that keeps its own state (where the needle is, which
+        // picture's drawn, which way it spun) sees the very end of its entrance first and settles
+        // there, then the finished look is drawn clean. a style whose look builds up over time
+        // (the scope's trace) is run for a few frames first
         float stateNow = mono ? 1.f : 0.f;
-        for (float presence : { 0.999f, 1.f }) {
+        int warmUp = juce::jmax (0, style.previewWarmUpFrames());
+        for (int pass = 0; pass < 2 + warmUp; ++pass) {
+            if (pass > 1)
+                style.advance (1.f / 60.f);
             preview.image.clear (preview.image.getBounds());
             juce::Graphics pg (preview.image);
             pg.addTransform (juce::AffineTransform::scale ((float) pixels / side));
-            style.paint (pg, presence, stateNow, false, false);
+            style.paint (pg, pass == 0 ? 0.999f : 1.f, stateNow, false, false);
         }
     }
     

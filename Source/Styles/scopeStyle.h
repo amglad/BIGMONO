@@ -32,6 +32,7 @@ public:
     
     bool isAmbient() const override { return true; }
     float entranceSeconds() const override { return 1.1f; }
+    int previewWarmUpFrames() const override { return 12; }   // enough for the figure to trace out and glow
     
     void advance (float seconds) override {
         time += seconds;
@@ -310,7 +311,7 @@ private:
         // the two added into one picture so the screen only takes one soft layer and the sharp trace
         halveInto (glowSource);
         float glowScale = scale * (float) glowSource.getWidth() / (float) w;
-        bloomBlur.setRadius ((size_t) juce::jmax (1, juce::roundToInt (size * 0.012f * glowScale)));
+        bloomBlur.setRadius ((size_t) juce::jmax (1, juce::roundToInt (size * 0.009f * glowScale)));   // was 0.012: a tighter bloom hugs the line
         hazeBlur.setRadius ((size_t) juce::jmax (1, juce::roundToInt (size * 0.045f * glowScale)));
         bloomBlur.update (glowSource);
         hazeBlur.update (glowSource);
@@ -358,7 +359,7 @@ private:
         }
     }
     
-    // bloom (2.5 times, it's the strong part) plus the haze, into glowSum
+    // bloom (2.5 times, it's the strong part) plus the haze (0.75 times), into glowSum
     void addGlows (const juce::Image& bloom, const juce::Image& hazeImage) {
         juce::Image::BitmapData b (bloom, juce::Image::BitmapData::readOnly);
         juce::Image::BitmapData h (hazeImage, juce::Image::BitmapData::readOnly);
@@ -376,7 +377,7 @@ private:
                 }
                 juce::uint32 result = 0;
                 for (int shift = 0; shift < 32; shift += 8) {
-                    const juce::uint32 v = (((strong >> shift) & 0xffu) * 20u + ((soft >> shift) & 0xffu) * 8u) >> 3;
+                    const juce::uint32 v = (((strong >> shift) & 0xffu) * 20u + ((soft >> shift) & 0xffu) * 6u) >> 3;   // haze was 8: a little less fog round it
                     result |= (v > 255u ? 255u : v) << shift;
                 }
                 ol[x] = result;
@@ -474,7 +475,7 @@ private:
         
         // the same energy every second whatever the sample rate; a stationary spot piles up white
         float radiusPixels = screenRadius * scale;
-        float perSample = 110.f * radiusPixels * elapsed / (float) points * f.beam;
+        float perSample = 150.f * radiusPixels * elapsed / (float) points * f.beam;   // was 110: a brighter beam
         
         // out of focus while it warms up: each bit of energy lands on a little square, not a point
         int spread = juce::roundToInt (4.f * (1.f - f.focus) * (1.f - f.focus));
@@ -593,7 +594,7 @@ private:
                 any = true;
                 
                 const float s = std::sqrt (e);
-                const float alpha = intensity * s / (s + 0.15f);
+                const float alpha = intensity * s / (s + 0.09f);   // was 0.15: the line itself comes up nearer full strength
                 float t = (e - 1.5f) * 0.15f;
                 t = t < 0.f ? 0.f : (t > 1.f ? 1.f : t);
                 line[x] = pack ((juce::uint32) (alpha * 255.f), (juce::uint32) (alpha * (pr + dr * t)),

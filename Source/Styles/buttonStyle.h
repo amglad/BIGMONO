@@ -228,6 +228,10 @@ public:
     virtual bool isBusy() const { return false; }
     virtual void advance (float /*seconds*/) {}
     
+    // the style picker's still preview of a style whose settled look builds up over a few frames
+    // (the scope's phosphor) runs it this many 60 Hz frames before taking the picture
+    virtual int previewWarmUpFrames() const { return 0; }
+    
     // a style with a part you can grab and drag between stereo (0) and mono (1), like a switch.
     // canDrag says whether a point is on that part, and dragTo where a drag that started at
     // `start` with the button at `startMono` has got to now that the mouse is at `now`

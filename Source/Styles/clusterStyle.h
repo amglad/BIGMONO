@@ -487,6 +487,8 @@ private:
     
     // how far through the 3.2s start-up we are, from how far through the quicker entrance
     float startUpTime (float presence) const {
+        if (presence >= 1.f)
+            return 1.f;   // exactly, as the sum below can land a hair under 1 and it'd never count as settled
         float seconds = presence * entranceSeconds();
         if (seconds < quickKeyOn)
             return 0.32f * seconds / quickKeyOn;
