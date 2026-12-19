@@ -54,6 +54,9 @@ public:
     int getNumStyles() const noexcept { return (int) styles.size(); }
     int getStyle() const noexcept { return targetStyle; }
     
+    // for the style picker grid
+    juce::Colour getStyleBackground (int index) const { return styles[(size_t) index]->backgroundColour(); }
+    
     // the window colour behind the button: eases from one style's colour to the next as they
     // swap. onBackgroundChanged is called whenever it moves
     juce::Colour getBackground() const noexcept { return background; }
@@ -77,6 +80,21 @@ public:
             return;
         }
         
+        startAnimating();
+    }
+    
+    // skips the current style's exit: the new style starts its entrance straight away, on its
+    // own window colour (used by the style picker grid, where that colour was already showing)
+    void enterStyle (int index) {
+        targetStyle = shownStyle = juce::jlimit (0, getNumStyles() - 1, index);
+        backgroundTo = backgroundFrom = styles[(size_t) targetStyle]->backgroundColour();
+        backgroundMix = 1.f;
+        setBackground (backgroundTo);
+        styles[(size_t) shownStyle]->resized (square);
+        
+        presence = isShowing() ? 0.f : 1.f;
+        unsteppedSeconds = 0.f;
+        repaint();
         startAnimating();
     }
     

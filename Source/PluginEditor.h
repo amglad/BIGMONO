@@ -14,6 +14,7 @@
 
 #include "monoButton.h"
 #include "arrowButton.h"
+#include "stylePicker.h"
 
 //==============================================================================
 /**
@@ -61,6 +62,12 @@ private:
     ArrowButton leftArrow {false};
     ArrowButton rightArrow {true};
     void stepStyle (int direction);
+    void selectStyle (int style);
+    
+    // the 9-dot button in the top-right corner opens a whole-window grid of every style
+    DotsButton dotsButton;
+    StylePicker stylePicker;
+    void showPicker (bool show);
     
     juce::ParameterAttachment styleAttachment {*audioProcessor.getApvts().getParameter ("STYLE"), [this] (float value) { monoButton.setStyle (juce::roundToInt (value)); }};
 

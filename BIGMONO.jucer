@@ -14,6 +14,7 @@
       <FILE id="wRIqQZ" name="PluginEditor.h" compile="0" resource="0" file="Source/PluginEditor.h"/>
       <FILE id="mg8qnR" name="monoButton.h" compile="0" resource="0" file="Source/monoButton.h"/>
       <FILE id="aRwBt7" name="arrowButton.h" compile="0" resource="0" file="Source/arrowButton.h"/>
+      <FILE id="sTyPk9" name="stylePicker.h" compile="0" resource="0" file="Source/stylePicker.h"/>
       <FILE id="aSsts4" name="Assets.h" compile="0" resource="0" file="Source/Assets.h"/>
       <FILE id="KdNnFR" name="CappedVBlank.h" compile="0" resource="0" file="Source/CappedVBlank.h"/>
       <FILE id="sCoPbF" name="ScopeBuffer.h" compile="0" resource="0" file="Source/ScopeBuffer.h"/>

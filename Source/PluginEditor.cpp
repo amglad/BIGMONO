@@ -23,6 +23,23 @@ BIGMONOAudioProcessorEditor::BIGMONOAudioProcessorEditor (BIGMONOAudioProcessor&
     addAndMakeVisible (rightArrow);
     addAndMakeVisible (monoButton);
     
+    // the style grid covers everything while it's open, until a style is picked from it
+    addChildComponent (stylePicker);
+    addAndMakeVisible (dotsButton);
+    
+    std::vector<StylePicker::Entry> entries;
+    for (int i = 0; i < monoButton.getNumStyles(); ++i)
+        entries.push_back ({ monoButton.getStyleBackground (i) });
+    stylePicker.setStyles (std::move (entries));
+    
+    dotsButton.onClick = [this] { showPicker (true); };
+    stylePicker.onPick = [this] (int style) {
+        showPicker (false);
+        // straight into the picked style's entrance, without the old one showing first
+        monoButton.enterStyle (style);
+        styleAttachment.setValueAsCompleteGesture ((float) style);
+    };
+    
     // wraps around at either end
     leftArrow.onClick = [this] { stepStyle (-1); };
     rightArrow.onClick = [this] { stepStyle (1); };
@@ -31,6 +48,8 @@ BIGMONOAudioProcessorEditor::BIGMONOAudioProcessorEditor (BIGMONOAudioProcessor&
     monoButton.onBackgroundChanged = [this] {
         leftArrow.setBackground (monoButton.getBackground());
         rightArrow.setBackground (monoButton.getBackground());
+        dotsButton.setBackground (monoButton.getBackground());
+        stylePicker.setBackground (monoButton.getBackground());
         lookAndFeel.cornerInk = ArrowButton::inkFor (monoButton.getBackground());
         repaint();
     };
@@ -57,13 +76,37 @@ BIGMONOAudioProcessorEditor::~BIGMONOAudioProcessorEditor()
 void BIGMONOAudioProcessorEditor::stepStyle (int direction)
 {
     int count = monoButton.getNumStyles();
-    int style = (monoButton.getStyle() + direction + count) % count;
+    selectStyle ((monoButton.getStyle() + direction + count) % count);
+}
+
+void BIGMONOAudioProcessorEditor::selectStyle (int style)
+{
+    if (style == monoButton.getStyle())
+        return;
     monoButton.setStyle (style);
     styleAttachment.setValueAsCompleteGesture ((float) style);
 }
 
+// while the grid is up, the button, arrows and dots underneath are hidden so they don't draw or
+// take clicks. the only way out is picking a style
+void BIGMONOAudioProcessorEditor::showPicker (bool show)
+{
+    if (show)
+        stylePicker.setCurrent (monoButton.getStyle());
+    
+    stylePicker.setVisible (show);
+    monoButton.setVisible (! show);
+    leftArrow.setVisible (! show);
+    rightArrow.setVisible (! show);
+    dotsButton.setVisible (! show);
+    grabKeyboardFocus();
+}
+
 bool BIGMONOAudioProcessorEditor::keyPressed (const juce::KeyPress& key)
 {
+    if (stylePicker.isVisible())
+        return false;
+    
     if (key == juce::KeyPress::leftKey)  { stepStyle (-1); return true; }
     if (key == juce::KeyPress::rightKey) { stepStyle (1);  return true; }
     return false;
@@ -95,4 +138,8 @@ void BIGMONOAudioProcessorEditor::resized()
     leftArrow.setBounds ((juce::Rectangle<float> (0.f, 0.f, 75.f, 400.f) * scale).toNearestInt());
     monoButton.setBounds ((juce::Rectangle<float> (37.f, 0.f, 396.f, 400.f) * scale).toNearestInt());
     rightArrow.setBounds ((juce::Rectangle<float> (395.f, 0.f, 75.f, 400.f) * scale).toNearestInt());
+    
+    // the grid fills the window edge to edge; the dots sit in the top-right 37 x 37 corner, over the arrow strip
+    stylePicker.setBounds (getLocalBounds());
+    dotsButton.setBounds ((juce::Rectangle<float> (433.f, 0.f, 37.f, 37.f) * scale).toNearestInt());
 }
