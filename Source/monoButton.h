@@ -23,6 +23,7 @@
 #include "Styles/retroMacStyle.h"
 #include "Styles/scopeStyle.h"
 #include "Styles/railwayClockStyle.h"
+#include "Styles/crayonStyle.h"
 
 /* ============================================================================== */
 // draws whichever style is chosen, and animates both switching styles and stereo/mono.
@@ -45,6 +46,7 @@ public:
         styles.push_back (std::make_unique<RailwayClockStyle>());
         styles.push_back (std::make_unique<ClusterStyle>());
         styles.push_back (std::make_unique<RetroMacStyle>());
+        styles.push_back (std::make_unique<CrayonStyle>());
     }
     
     ~MonoButton () {}

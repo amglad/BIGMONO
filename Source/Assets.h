@@ -50,6 +50,7 @@ namespace StyleBackgrounds
     inline const juce::Colour retroMac     { 0xffbec8cf };   // soft dusty blue, an old desktop colour
     inline const juce::Colour scope        { 0xffdce1e5 };   // pale cool grey, a lab bench panel
     inline const juce::Colour railwayClock { 0xffdedad2 };   // light warm stone, a station wall
+    inline const juce::Colour crayon       { 0xfff6edcf };   // pale butter yellow, construction paper
 }
 
 } // BIGMONO::Colours

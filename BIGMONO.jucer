@@ -32,6 +32,7 @@
         <FILE id="sCoPe1" name="scopeStyle.h" compile="0" resource="0" file="Source/Styles/scopeStyle.h"/>
         <FILE id="rLwCk3" name="railwayClockStyle.h" compile="0" resource="0"
               file="Source/Styles/railwayClockStyle.h"/>
+        <FILE id="cRyOn2" name="crayonStyle.h" compile="0" resource="0" file="Source/Styles/crayonStyle.h"/>
       </GROUP>
       <GROUP id="{BA4D87C3-CF79-3E42-AE3B-0412C966370C}" name="Assets">
         <FILE id="W5MIBH" name="ChicagoFLF.ttf" compile="0" resource="1" file="Assets/ChicagoFLF.ttf"/>
