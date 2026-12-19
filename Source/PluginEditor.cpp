@@ -27,10 +27,8 @@ BIGMONOAudioProcessorEditor::BIGMONOAudioProcessorEditor (BIGMONOAudioProcessor&
     addChildComponent (stylePicker);
     addAndMakeVisible (dotsButton);
     
-    std::vector<StylePicker::Entry> entries;
-    for (int i = 0; i < monoButton.getNumStyles(); ++i)
-        entries.push_back ({ monoButton.getStyleBackground (i) });
-    stylePicker.setStyles (std::move (entries));
+    // its previews use their own copies of the styles (the scope shows its idle figure)
+    stylePicker.setStyles (MonoButton::makeStyles (nullptr));
     
     dotsButton.onClick = [this] { showPicker (true); };
     stylePicker.onPick = [this] (int style) {
@@ -91,14 +89,21 @@ void BIGMONOAudioProcessorEditor::selectStyle (int style)
 // take clicks. the only way out is picking a style
 void BIGMONOAudioProcessorEditor::showPicker (bool show)
 {
-    if (show)
-        stylePicker.setCurrent (monoButton.getStyle());
+    dotsButton.setVisible (! show);
+    
+    // the tiles come in over a picture of the view as it is now, at the screen's resolution
+    if (show) {
+        stylePicker.setMono (monoButton.getToggleState());
+        float pixelScale = getApproximateScaleFactorForComponent (this);
+        if (auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds()))
+            pixelScale *= (float) display->scale;
+        stylePicker.open (createComponentSnapshot (getLocalBounds(), true, pixelScale));
+    }
     
     stylePicker.setVisible (show);
     monoButton.setVisible (! show);
     leftArrow.setVisible (! show);
     rightArrow.setVisible (! show);
-    dotsButton.setVisible (! show);
     grabKeyboardFocus();
 }
 
@@ -139,7 +144,9 @@ void BIGMONOAudioProcessorEditor::resized()
     monoButton.setBounds ((juce::Rectangle<float> (37.f, 0.f, 396.f, 400.f) * scale).toNearestInt());
     rightArrow.setBounds ((juce::Rectangle<float> (395.f, 0.f, 75.f, 400.f) * scale).toNearestInt());
     
-    // the grid fills the window edge to edge; the dots sit in the top-right 37 x 37 corner, over the arrow strip
+    // the grid fills the window edge to edge. the dots are drawn in the top-right 37 x 37 corner,
+    // over the arrow strip, but answer the mouse across a 55 x 55 corner (still clear of every
+    // style's circle)
     stylePicker.setBounds (getLocalBounds());
-    dotsButton.setBounds ((juce::Rectangle<float> (433.f, 0.f, 37.f, 37.f) * scale).toNearestInt());
+    dotsButton.setBounds ((juce::Rectangle<float> (415.f, 0.f, 55.f, 55.f) * scale).toNearestInt());
 }

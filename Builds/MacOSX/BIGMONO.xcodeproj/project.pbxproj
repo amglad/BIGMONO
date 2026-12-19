@@ -169,6 +169,7 @@
 		344AD5507BBDD5130180E23D /* Agave-Regular.ttf */ /* Agave-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file.ttf; name = "Agave-Regular.ttf"; path = "../../Assets/Agave-Regular.ttf"; sourceTree = SOURCE_ROOT; };
 		349A2A160F77552008834D83 /* CoreMIDI.framework */ /* CoreMIDI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreMIDI.framework; path = System/Library/Frameworks/CoreMIDI.framework; sourceTree = SDKROOT; };
 		383FFD65C4027EFA19A2C131 /* IOKit.framework */ /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = System/Library/Frameworks/IOKit.framework; sourceTree = SDKROOT; };
+		38F81A4878DD67A61218BBC7 /* stylePicker.h */ /* stylePicker.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = stylePicker.h; path = ../../Source/stylePicker.h; sourceTree = SOURCE_ROOT; };
 		3B4C6EE7826A31CE7E25ABF7 /* splitStyle.h */ /* splitStyle.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = splitStyle.h; path = ../../Source/Styles/splitStyle.h; sourceTree = SOURCE_ROOT; };
 		3C3C514927F5E0CBACE8A330 /* include_juce_audio_formats_flac_2.c */ /* include_juce_audio_formats_flac_2.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = include_juce_audio_formats_flac_2.c; path = ../../JuceLibraryCode/include_juce_audio_formats_flac_2.c; sourceTree = SOURCE_ROOT; };
 		3C5CB49E7CB6216E366BF296 /* include_juce_core.mm */ /* include_juce_core.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_core.mm; path = ../../JuceLibraryCode/include_juce_core.mm; sourceTree = SOURCE_ROOT; };
@@ -450,6 +451,7 @@
 				3037850A87771C9A7FE63D95,
 				2D77B49F1B36B0AA35121C1D,
 				7C65B88443255552D6009A57,
+				38F81A4878DD67A61218BBC7,
 				33E7A37F17B29DFAE71F8D56,
 				B156E4F5F143695D2446E07B,
 				ED4A89C27AEF4259E3A6FDC8,

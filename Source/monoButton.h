@@ -34,28 +34,31 @@ public:
     // scope is the processor's output, for the styles that draw the audio (can be null)
     explicit MonoButton (const ScopeBuffer* scope = nullptr) : juce::Button ("MonoButton") {
         setClickingTogglesState (true);
-        
-        styles.push_back (std::make_unique<CleanStyle>());
-        styles.push_back (std::make_unique<SplitStyle>());
-        styles.push_back (std::make_unique<BlueprintStyle>());
-        styles.push_back (std::make_unique<RadarStyle>());
-        styles.push_back (std::make_unique<NeonStyle>());
-        styles.push_back (std::make_unique<RamsStyle>());
-        styles.push_back (std::make_unique<EamesStyle>());
-        styles.push_back (std::make_unique<ScopeStyle> (scope));
-        styles.push_back (std::make_unique<RailwayClockStyle>());
-        styles.push_back (std::make_unique<ClusterStyle>());
-        styles.push_back (std::make_unique<RetroMacStyle>());
-        styles.push_back (std::make_unique<CrayonStyle>());
+        styles = makeStyles (scope);
+    }
+    
+    // every style, in order. the style picker grid makes its own set for its previews
+    static std::vector<std::unique_ptr<ButtonStyle>> makeStyles (const ScopeBuffer* scope) {
+        std::vector<std::unique_ptr<ButtonStyle>> list;
+        list.push_back (std::make_unique<CleanStyle>());
+        list.push_back (std::make_unique<SplitStyle>());
+        list.push_back (std::make_unique<BlueprintStyle>());
+        list.push_back (std::make_unique<RadarStyle>());
+        list.push_back (std::make_unique<NeonStyle>());
+        list.push_back (std::make_unique<RamsStyle>());
+        list.push_back (std::make_unique<EamesStyle>());
+        list.push_back (std::make_unique<ScopeStyle> (scope));
+        list.push_back (std::make_unique<RailwayClockStyle>());
+        list.push_back (std::make_unique<ClusterStyle>());
+        list.push_back (std::make_unique<RetroMacStyle>());
+        list.push_back (std::make_unique<CrayonStyle>());
+        return list;
     }
     
     ~MonoButton () {}
     
     int getNumStyles() const noexcept { return (int) styles.size(); }
     int getStyle() const noexcept { return targetStyle; }
-    
-    // for the style picker grid
-    juce::Colour getStyleBackground (int index) const { return styles[(size_t) index]->backgroundColour(); }
     
     // the window colour behind the button: eases from one style's colour to the next as they
     // swap. onBackgroundChanged is called whenever it moves
