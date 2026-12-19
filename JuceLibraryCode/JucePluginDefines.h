@@ -47,7 +47,7 @@
  #define JucePlugin_Desc                   "BIGMONO"
 #endif
 #ifndef  JucePlugin_Manufacturer
- #define JucePlugin_Manufacturer           "GLADAUDIO"
+ #define JucePlugin_Manufacturer           "diet beef"
 #endif
 #ifndef  JucePlugin_ManufacturerWebsite
  #define JucePlugin_ManufacturerWebsite    "mitchglad.com"
@@ -56,7 +56,7 @@
  #define JucePlugin_ManufacturerEmail      ""
 #endif
 #ifndef  JucePlugin_ManufacturerCode
- #define JucePlugin_ManufacturerCode       0x4d616e75
+ #define JucePlugin_ManufacturerCode       0x44626566
 #endif
 #ifndef  JucePlugin_PluginCode
  #define JucePlugin_PluginCode             0x43797473
@@ -113,10 +113,10 @@
  #define JucePlugin_AUManufacturerCode     JucePlugin_ManufacturerCode
 #endif
 #ifndef  JucePlugin_CFBundleIdentifier
- #define JucePlugin_CFBundleIdentifier     com.GLADAUDIO.BIGMONO
+ #define JucePlugin_CFBundleIdentifier     com.dietbeef.BIGMONO
 #endif
 #ifndef  JucePlugin_AAXIdentifier
- #define JucePlugin_AAXIdentifier          com.GLADAUDIO.BIGMONO
+ #define JucePlugin_AAXIdentifier          com.dietbeef.BIGMONO
 #endif
 #ifndef  JucePlugin_AAXManufacturerCode
  #define JucePlugin_AAXManufacturerCode    JucePlugin_ManufacturerCode
@@ -140,7 +140,7 @@
  #define JucePlugin_IAASubType             JucePlugin_PluginCode
 #endif
 #ifndef  JucePlugin_IAAName
- #define JucePlugin_IAAName                "GLADAUDIO: BIGMONO"
+ #define JucePlugin_IAAName                "diet beef: BIGMONO"
 #endif
 #ifndef  JucePlugin_VSTNumMidiInputs
  #define JucePlugin_VSTNumMidiInputs       16
@@ -155,10 +155,10 @@
  #define JucePlugin_ARATransformationFlags  0
 #endif
 #ifndef  JucePlugin_ARAFactoryID
- #define JucePlugin_ARAFactoryID           "com.GLADAUDIO.BIGMONO.factory"
+ #define JucePlugin_ARAFactoryID           "com.dietbeef.BIGMONO.factory"
 #endif
 #ifndef  JucePlugin_ARADocumentArchiveID
- #define JucePlugin_ARADocumentArchiveID   "com.GLADAUDIO.BIGMONO.aradocumentarchive.1.0.0"
+ #define JucePlugin_ARADocumentArchiveID   "com.dietbeef.BIGMONO.aradocumentarchive.1.0.0"
 #endif
 #ifndef  JucePlugin_ARACompatibleArchiveIDs
  #define JucePlugin_ARACompatibleArchiveIDs  ""

@@ -8,7 +8,7 @@
     <key>CFBundleIconFile</key>
     <string></string>
     <key>CFBundleIdentifier</key>
-    <string>com.GLADAUDIO.BIGMONO</string>
+    <string>com.dietbeef.BIGMONO</string>
     <key>CFBundleName</key>
     <string>BIGMONO</string>
     <key>CFBundleDisplayName</key>

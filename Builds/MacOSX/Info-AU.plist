@@ -8,7 +8,7 @@
     <key>CFBundleIconFile</key>
     <string></string>
     <key>CFBundleIdentifier</key>
-    <string>com.GLADAUDIO.BIGMONO</string>
+    <string>com.dietbeef.BIGMONO</string>
     <key>CFBundleName</key>
     <string>BIGMONO</string>
     <key>CFBundleDisplayName</key>
@@ -29,13 +29,13 @@
     <array>
       <dict>
         <key>name</key>
-        <string>GLADAUDIO: BIGMONO</string>
+        <string>diet beef: BIGMONO</string>
         <key>description</key>
         <string>BIGMONO</string>
         <key>factoryFunction</key>
         <string>BIGMONOAUFactory</string>
         <key>manufacturer</key>
-        <string>Manu</string>
+        <string>Dbef</string>
         <key>type</key>
         <string>aufx</string>
         <key>subtype</key>

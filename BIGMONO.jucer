@@ -2,7 +2,7 @@
 
 <JUCERPROJECT id="cYtsNU" name="BIGMONO" projectType="audioplug" useAppConfig="0"
               addUsingNamespaceToJuceHeader="0" displaySplashScreen="1" jucerFormatVersion="1"
-              companyName="GLADAUDIO" companyWebsite="mitchglad.com" pluginVST3Category="Mono|Tools">
+              companyName="diet beef" companyWebsite="mitchglad.com" pluginManufacturerCode="Dbef" pluginCode="Cyts" pluginVST3Category="Mono|Tools">
   <MAINGROUP id="R5NrFU" name="BIGMONO">
     <GROUP id="{B9C747F3-715A-1DF9-94EC-5CED79C27B84}" name="Source">
       <FILE id="tbYpOt" name="PluginProcessor.cpp" compile="1" resource="0"
